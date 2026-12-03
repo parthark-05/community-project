@@ -1,5 +1,6 @@
 import './App.css'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import FluidCursor from './components/FluidCursor.jsx'
 
@@ -28,20 +29,233 @@ function BrandMark() {
   )
 }
 
+function GlassSelect({ fieldId, label, value, placeholder, options, onChange, error }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return undefined
+    const closeOnOutsideClick = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false)
+    }
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', closeOnOutsideClick)
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsideClick)
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [open])
+
+  return (
+    <div className="profile-field glass-select-field" ref={rootRef}>
+      <span id={`${fieldId}-label`}>{label}</span>
+      <button className="glass-select-trigger" type="button" aria-labelledby={`${fieldId}-label`} aria-haspopup="listbox" aria-expanded={open} aria-controls={`${fieldId}-options`} aria-invalid={Boolean(error)} onClick={() => setOpen((current) => !current)}>
+        <span>{value || placeholder}</span><span className={`glass-select-chevron ${open ? 'is-open' : ''}`} aria-hidden="true">⌄</span>
+      </button>
+      {open && <div className="glass-select-menu" id={`${fieldId}-options`} role="listbox" aria-labelledby={`${fieldId}-label`}>
+        {options.map((option) => <button className={`glass-select-option ${value === option.label ? 'is-selected' : ''}`} type="button" role="option" aria-selected={value === option.label} key={option.label} onClick={() => { onChange(option.label); setOpen(false) }}>
+          <span className="glass-select-option-icon">{option.icon}</span><span>{option.label}</span>{value === option.label && <span className="glass-select-option-check">✓</span>}
+        </button>)}
+      </div>}
+      {error && <span className="profile-field-error" role="alert">{error}</span>}
+    </div>
+  )
+}
+
+const levelOptions = [
+  { label: 'Beginner', icon: '◌' },
+  { label: 'Intermediate', icon: '◉' },
+  { label: 'Advanced', icon: '✦' },
+]
+const availabilityOptions = [
+  { label: 'Weekday mornings', icon: '☼' },
+  { label: 'Weekday evenings', icon: '☾' },
+  { label: 'Weekends', icon: '✳' },
+  { label: 'Flexible', icon: '↔' },
+]
+
 function App() {
   const [activeCategory, setActiveCategory] = useState('All skills')
   const [skillSearch, setSkillSearch] = useState('')
+  const [activeModal, setActiveModal] = useState(null)
+  const [profileDraft, setProfileDraft] = useState({ collegeEmail: '', teaches: '', teachLevel: 'Beginner', wantsToLearn: '', learnLevel: 'Beginner', availability: '' })
+  const [emailError, setEmailError] = useState('')
+  const [availabilityError, setAvailabilityError] = useState('')
+  const [signInDraft, setSignInDraft] = useState({ email: '', password: '' })
+  const [signInMessage, setSignInMessage] = useState('')
+  const [savedProfile, setSavedProfile] = useState(null)
+  const [scrollProgress, setScrollProgress] = useState(0)
+  const scrollDragRef = useRef(false)
+
+  useEffect(() => {
+    let frame = 0
+    let smoothFrame = 0
+    let targetScrollY = window.scrollY
+    const updateParallax = () => {
+      frame = 0
+      document.documentElement.style.setProperty('--page-scroll', `${window.scrollY}px`)
+      const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+      const nextProgress = max ? Math.round((window.scrollY / max) * 100) : 0
+      setScrollProgress((current) => current === nextProgress ? current : nextProgress)
+    }
+    const scheduleParallax = () => {
+      if (!frame) frame = requestAnimationFrame(updateParallax)
+    }
+    const maxScrollY = () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+    const animateScroll = () => {
+      const current = window.scrollY
+      const difference = targetScrollY - current
+      if (Math.abs(difference) < 0.7) {
+        window.scrollTo(0, targetScrollY)
+        smoothFrame = 0
+        return
+      }
+      window.scrollTo(0, current + difference * 0.09)
+      smoothFrame = requestAnimationFrame(animateScroll)
+    }
+    const startSmoothScroll = (destination) => {
+      targetScrollY = Math.max(0, Math.min(destination, maxScrollY()))
+      if (!smoothFrame) smoothFrame = requestAnimationFrame(animateScroll)
+    }
+    const handleWheel = (event) => {
+      if (event.ctrlKey || window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.style.overflow === 'hidden') return
+      const eventElement = event.target instanceof Element ? event.target : null
+      if (eventElement?.closest('.profile-dialog') || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
+      const multiplier = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1
+      const delta = event.deltaY * multiplier * 0.82
+      const base = smoothFrame ? targetScrollY : window.scrollY
+      const nextTarget = Math.max(0, Math.min(base + delta, maxScrollY()))
+      if (nextTarget === window.scrollY && !smoothFrame) return
+      event.preventDefault()
+      startSmoothScroll(nextTarget)
+    }
+    const handleAnchorClick = (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      const eventElement = event.target instanceof Element ? event.target : null
+      const anchor = eventElement?.closest('a[href^="#"]')
+      if (!anchor || anchor.target === '_blank') return
+      const hash = anchor.getAttribute('href')
+      const target = hash && document.getElementById(decodeURIComponent(hash.slice(1)))
+      if (!target) return
+      event.preventDefault()
+      if (window.location.hash !== hash) window.history.pushState(null, '', hash)
+      startSmoothScroll(target.getBoundingClientRect().top + window.scrollY)
+    }
+
+    updateParallax()
+    window.addEventListener('scroll', scheduleParallax, { passive: true })
+    window.addEventListener('wheel', handleWheel, { passive: false })
+    document.addEventListener('click', handleAnchorClick)
+    return () => {
+      window.removeEventListener('scroll', scheduleParallax)
+      window.removeEventListener('wheel', handleWheel)
+      document.removeEventListener('click', handleAnchorClick)
+      if (frame) cancelAnimationFrame(frame)
+      if (smoothFrame) cancelAnimationFrame(smoothFrame)
+      document.documentElement.style.removeProperty('--page-scroll')
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!activeModal) return undefined
+    const previousOverflow = document.body.style.overflow
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setActiveModal(null)
+    }
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [activeModal])
+
+  const updateProfile = (field) => (event) => {
+    setProfileDraft((current) => ({ ...current, [field]: event.target.value }))
+  }
+
+  const saveProfilePreview = (event) => {
+    event.preventDefault()
+    if (!/^[^\s@]+@rnsit\.ac\.in$/i.test(profileDraft.collegeEmail.trim())) {
+      setEmailError('Please use your official RNSIT email ending in @rnsit.ac.in.')
+      return
+    }
+    if (!profileDraft.availability) {
+      setAvailabilityError('Choose when you are usually free.')
+      return
+    }
+    if (!event.currentTarget.checkValidity()) {
+      event.currentTarget.reportValidity()
+      return
+    }
+    setEmailError('')
+    setSavedProfile(profileDraft)
+    setActiveModal(null)
+  }
+
+  const submitSignIn = (event) => {
+    event.preventDefault()
+    if (!/^[^\s@]+@rnsit\.ac\.in$/i.test(signInDraft.email.trim())) {
+      setSignInMessage('Use your official RNSIT email ending in @rnsit.ac.in.')
+      return
+    }
+    if (!signInDraft.password) {
+      setSignInMessage('Enter your password to continue.')
+      return
+    }
+    setSignInMessage('Sign-in will be available once account authentication is connected.')
+  }
+
   const visibleMatches = exampleMatches.filter((match) => {
     const matchesCategory = activeCategory === 'All skills' || match.category === activeCategory
     const searchText = `${match.name} ${match.teaches} ${match.wants} ${match.category}`.toLowerCase()
     return matchesCategory && searchText.includes(skillSearch.trim().toLowerCase())
   })
 
+  const scrollToRatio = (ratio) => {
+    const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+    window.scrollTo(0, max * Math.max(0, Math.min(1, ratio)))
+  }
+  const scrollTrackRatio = (event) => {
+    const bounds = event.currentTarget.getBoundingClientRect()
+    scrollToRatio((event.clientY - bounds.top) / bounds.height)
+  }
+  const handleScrollTrackKeyDown = (event) => {
+    const increments = { ArrowUp: -4, ArrowDown: 4, PageUp: -15, PageDown: 15 }
+    if (event.key === 'Home') { event.preventDefault(); scrollToRatio(0) }
+    else if (event.key === 'End') { event.preventDefault(); scrollToRatio(1) }
+    else if (increments[event.key]) { event.preventDefault(); scrollToRatio((scrollProgress + increments[event.key]) / 100) }
+  }
+
   return (
-    <main>
-      <FluidCursor />
+    <main id="page-content">
+      {!activeModal && <FluidCursor />}
+      {!activeModal && <div className="scroll-guide" aria-label="Page scroll position">
+        <output className="scroll-guide-percent" aria-live="off">{String(scrollProgress).padStart(2, '0')}<span>%</span></output>
+        <div
+          className="scroll-guide-track"
+          role="scrollbar"
+          aria-orientation="vertical"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={scrollProgress}
+          aria-controls="page-content"
+          aria-label="Page scroll position"
+          tabIndex={0}
+          onPointerDown={(event) => { scrollDragRef.current = true; event.currentTarget.setPointerCapture(event.pointerId); scrollTrackRatio(event) }}
+          onPointerMove={(event) => { if (scrollDragRef.current) scrollTrackRatio(event) }}
+          onPointerUp={() => { scrollDragRef.current = false }}
+          onPointerCancel={() => { scrollDragRef.current = false }}
+          onKeyDown={handleScrollTrackKeyDown}
+        >
+          <span className="scroll-guide-thumb" style={{ top: `calc(${scrollProgress}% - ${scrollProgress * 0.18}px)` }} />
+        </div>
+      </div>}
       <header className="topbar page-width">
-        <a className="brand" href="#home" aria-label="KalaSetu home">
+          <a className="brand" href="#home" aria-label="KalaSetu home">
           <BrandMark />
           <span>KalaSetu</span>
         </a>
@@ -50,10 +264,18 @@ function App() {
           <motion.a href="#how-it-works" whileTap={{ scale: 0.94, rotateX: 9, rotateY: 4 }} style={{ transformPerspective: 650 }}>How it works</motion.a>
         </nav>
         <div className="nav-actions">
-          <a className="sign-in" href="#sign-in">Sign in</a>
-          <a className="button button-small" href="#join">Join the community <span>↗</span></a>
+          <button className="sign-in" type="button" onClick={() => { setSignInMessage(''); setActiveModal('signin') }}>Sign in</button>
+          <button className="button button-small" type="button" onClick={() => setActiveModal('profile')}>Join the community <span>↗</span></button>
         </div>
       </header>
+
+      {savedProfile && (
+        <motion.div className="profile-save-notice page-width" role="status" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
+          <span className="profile-save-check">✓</span>
+          <span><strong>Skill profile preview saved</strong><small>{savedProfile.teaches} · {savedProfile.teachLevel} <span aria-hidden="true">↔</span> {savedProfile.wantsToLearn} · {savedProfile.learnLevel}</small></span>
+          <button type="button" onClick={() => setActiveModal('profile')}>Edit profile</button>
+        </motion.div>
+      )}
 
       <section className="hero page-width" id="home">
         <motion.div className="hero-copy" initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: 'easeOut' }}>
@@ -144,7 +366,7 @@ function App() {
       </section>
 
       <section className="how page-width" id="how-it-works">
-        <div className="how-heading"><span className="section-kicker">SIMPLE, HUMAN, LOCAL</span><h2>Learning is better<br />when it goes both ways.</h2><p>No fees to book. Just people sharing what they love, building skills and community along the way.</p><a className="button button-light" href="#join">Get started <span>↗</span></a></div>
+        <div className="how-heading"><span className="section-kicker">SIMPLE, HUMAN, LOCAL</span><h2>Learning is better<br />when it goes both ways.</h2><p>No fees to book. Just people sharing what they love, building skills and community along the way.</p><button className="button button-light" type="button" onClick={() => setActiveModal('profile')}>Get started <span>↗</span></button></div>
         <div className="steps">
           <article className="step"><span className="step-number">01</span><div><h3>Put your skills out there</h3><p>Tell the community what you can teach and what you’re excited to learn.</p></div><span className="step-symbol">✳</span></article>
           <article className="step"><span className="step-number">02</span><div><h3>Find your kind of match</h3><p>Browse people, skill levels and availability across your campus community.</p></div><span className="step-symbol">⌕</span></article>
@@ -157,6 +379,60 @@ function App() {
         <span>A little skill from you. A new world for someone else.</span>
         <a className="footer-link" id="sign-in" href="#home">Your campus, your community <span>✳</span></a>
       </footer>
+
+      {createPortal(
+        <AnimatePresence>
+          {activeModal && (
+          <motion.div className="profile-modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveModal(null) }}>
+            <FluidCursor insideModal />
+            <motion.section className={`profile-dialog ${activeModal === 'signin' ? 'signin-dialog' : ''}`} role="dialog" aria-modal="true" aria-labelledby="profile-dialog-title" initial={{ opacity: 0, y: 22, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.98 }} transition={{ duration: 0.25, ease: 'easeOut' }}>
+              <div className="profile-dialog-topline"><span className="profile-dialog-mark">✳</span><button className="profile-close" type="button" aria-label="Close dialog" onClick={() => setActiveModal(null)}>×</button></div>
+              {activeModal === 'signin' ? <>
+                <span className="section-kicker">REGISTERED MEMBERS</span>
+                <h2 id="profile-dialog-title">Sign in</h2>
+                <p className="profile-dialog-copy">Already have a KalaSetu account? Sign in with your registered RNSIT college email and password.</p>
+                <form className="profile-form signin-form" onSubmit={submitSignIn} noValidate>
+                  <label className="profile-field profile-field-wide">RNSIT college email
+                    <input type="email" autoComplete="email" placeholder="you@rnsit.ac.in" value={signInDraft.email} onChange={(event) => { setSignInDraft((current) => ({ ...current, email: event.target.value })); setSignInMessage('') }} required />
+                  </label>
+                  <label className="profile-field profile-field-wide">Password
+                    <input type="password" autoComplete="current-password" placeholder="Enter your password" value={signInDraft.password} onChange={(event) => { setSignInDraft((current) => ({ ...current, password: event.target.value })); setSignInMessage('') }} required />
+                  </label>
+                  {signInMessage && <p className="profile-form-message" role="status">{signInMessage}</p>}
+                  <button className="button profile-submit profile-field-wide" type="submit">Sign in <span>↗</span></button>
+                </form>
+                <div className="signin-signup-prompt"><span>New to KalaSetu?</span><button className="signin-signup-link" type="button" onClick={() => { setEmailError(''); setActiveModal('profile') }}>Sign up</button></div>
+                <p className="profile-demo-note signin-note">Account sign-in is a preview; authentication is not connected yet.</p>
+              </> : <>
+              <span className="section-kicker">START WITH WHAT YOU LOVE</span>
+              <h2 id="profile-dialog-title">Create your skill profile</h2>
+              <p className="profile-dialog-copy">Share what you can teach and what you’re excited to learn. You can update this later.</p>
+
+              <form className="profile-form" onSubmit={saveProfilePreview} noValidate>
+                <label className="profile-field profile-field-wide">RNSIT college email
+                  <input type="email" autoComplete="email" aria-describedby="profile-email-hint" aria-invalid={Boolean(emailError)} placeholder="you@rnsit.ac.in" value={profileDraft.collegeEmail} onChange={(event) => { updateProfile('collegeEmail')(event); if (emailError) setEmailError('') }} required />
+                  {emailError && <span className="profile-field-error" role="alert">{emailError}</span>}
+                  <small id="profile-email-hint">Use your official @rnsit.ac.in address. Email verification will connect when the backend is ready.</small>
+                </label>
+                <label className="profile-field">I can teach
+                  <input type="text" placeholder="e.g. Guitar" value={profileDraft.teaches} onChange={updateProfile('teaches')} required />
+                </label>
+                <GlassSelect fieldId="teach-level" label="My level" value={profileDraft.teachLevel} options={levelOptions} onChange={(teachLevel) => setProfileDraft((current) => ({ ...current, teachLevel }))} />
+                <label className="profile-field">I want to learn
+                  <input type="text" placeholder="e.g. Dancing" value={profileDraft.wantsToLearn} onChange={updateProfile('wantsToLearn')} required />
+                </label>
+                <GlassSelect fieldId="learn-level" label="My level" value={profileDraft.learnLevel} options={levelOptions} onChange={(learnLevel) => setProfileDraft((current) => ({ ...current, learnLevel }))} />
+                <GlassSelect fieldId="availability" label="When are you usually free?" value={profileDraft.availability} placeholder="Select your availability" options={availabilityOptions} error={availabilityError} onChange={(availability) => { setProfileDraft((current) => ({ ...current, availability })); setAvailabilityError('') }} />
+                <p className="profile-demo-note">This preview stays in the current browser session. Nothing is sent or saved to an account yet.</p>
+                <button className="button profile-submit profile-field-wide" type="submit">Save my skill profile <span>↗</span></button>
+              </form>
+              </>}
+            </motion.section>
+          </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </main>
   )
 }

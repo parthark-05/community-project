@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import startFluidCursor from '../hooks/useFluidCursor'
 
-function FluidCursor() {
+function FluidCursor({ insideModal = false }) {
   const canvasRef = useRef(null)
 
   useEffect(() => {
@@ -21,7 +21,7 @@ function FluidCursor() {
   }, [])
 
   return (
-    <div className="fluid-cursor-layer" aria-hidden="true">
+    <div className={`fluid-cursor-layer${insideModal ? ' fluid-cursor-modal' : ''}`} aria-hidden="true">
       <canvas id="fluid" ref={canvasRef} />
     </div>
   )
