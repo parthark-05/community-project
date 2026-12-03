@@ -79,11 +79,30 @@ const availabilityOptions = [
   { label: 'Flexible', icon: '↔' },
 ]
 
+function getPasswordStrength(password) {
+  if (!password) return null
+  const checks = [
+    password.length >= 8,
+    password.length >= 12,
+    password.length >= 16,
+    /[a-z]/.test(password) && /[A-Z]/.test(password),
+    /\d/.test(password),
+    /[^A-Za-z0-9]/.test(password),
+  ]
+  const score = checks.filter(Boolean).length
+  if (password.length < 12 || score <= 2) return { label: 'Weak', level: 'weak', score: 1 }
+  if (password.length >= 16 && score >= 5) return { label: 'Strong', level: 'strong', score: 3 }
+  return { label: 'Medium', level: 'medium', score: 2 }
+}
+
 function App() {
   const [activeCategory, setActiveCategory] = useState('All skills')
   const [skillSearch, setSkillSearch] = useState('')
   const [activeModal, setActiveModal] = useState(null)
   const [profileDraft, setProfileDraft] = useState({ collegeEmail: '', teaches: '', teachLevel: 'Beginner', wantsToLearn: '', learnLevel: 'Beginner', availability: '' })
+  const [profilePassword, setProfilePassword] = useState('')
+  const [profilePasswordError, setProfilePasswordError] = useState('')
+  const [showProfilePassword, setShowProfilePassword] = useState(false)
   const [emailError, setEmailError] = useState('')
   const [availabilityError, setAvailabilityError] = useState('')
   const [signInDraft, setSignInDraft] = useState({ email: '', password: '' })
@@ -95,6 +114,7 @@ function App() {
   const [requestDraft, setRequestDraft] = useState({ date: '', time: '', place: '' })
   const [scrollProgress, setScrollProgress] = useState(0)
   const scrollDragRef = useRef(false)
+  const passwordStrength = getPasswordStrength(profilePassword)
 
   useEffect(() => {
     let frame = 0
@@ -179,6 +199,30 @@ function App() {
     }
   }, [activeModal])
 
+  useEffect(() => {
+    if (activeModal !== 'signin') return undefined
+    return () => setSignInDraft((current) => current.password ? { ...current, password: '' } : current)
+  }, [activeModal])
+
+  useEffect(() => {
+    if (activeModal !== 'profile') return undefined
+    return () => {
+      setProfilePassword('')
+      setProfilePasswordError('')
+      setShowProfilePassword(false)
+    }
+  }, [activeModal])
+
+  useEffect(() => {
+    const root = document.documentElement
+    if (activeModal === 'profile' && passwordStrength) {
+      root.dataset.passwordStrength = passwordStrength.level
+    } else {
+      delete root.dataset.passwordStrength
+    }
+    return () => delete root.dataset.passwordStrength
+  }, [activeModal, passwordStrength?.level])
+
   const updateProfile = (field) => (event) => {
     setProfileDraft((current) => ({ ...current, [field]: event.target.value }))
   }
@@ -193,12 +237,18 @@ function App() {
       setAvailabilityError('Choose when you are usually free.')
       return
     }
+    if (profilePassword.length < 12) {
+      setProfilePasswordError('Use at least 12 characters for your password.')
+      return
+    }
     if (!event.currentTarget.checkValidity()) {
       event.currentTarget.reportValidity()
       return
     }
     setEmailError('')
+    setProfilePasswordError('')
     setSavedProfile(profileDraft)
+    setProfilePassword('')
     setActiveModal(null)
   }
 
@@ -206,6 +256,7 @@ function App() {
     event.preventDefault()
     if (!/^[^\s@]+@rnsit\.ac\.in$/i.test(signInDraft.email.trim())) {
       setSignInMessage('Use your official RNSIT email ending in @rnsit.ac.in.')
+      setSignInDraft((current) => ({ ...current, password: '' }))
       return
     }
     if (!signInDraft.password) {
@@ -213,6 +264,7 @@ function App() {
       return
     }
     setSignInMessage('Sign-in will be available once account authentication is connected.')
+    setSignInDraft((current) => ({ ...current, password: '' }))
   }
 
   const visibleMatches = exampleMatches.filter((match) => {
@@ -392,7 +444,7 @@ function App() {
           {activeModal && (
           <motion.div className="profile-modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveModal(null) }}>
             <FluidCursor insideModal />
-            <motion.section className={`profile-dialog ${activeModal === 'signin' ? 'signin-dialog' : ''}`} role="dialog" aria-modal="true" aria-labelledby="profile-dialog-title" initial={{ opacity: 0, y: 22, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.98 }} transition={{ duration: 0.25, ease: 'easeOut' }}>
+            <motion.section className={`profile-dialog ${activeModal === 'signin' ? 'signin-dialog' : ''} ${activeModal === 'profile' && passwordStrength ? `password-shake-${passwordStrength.level}` : ''}`} role="dialog" aria-modal="true" aria-labelledby="profile-dialog-title" initial={{ opacity: 0, y: 22, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.98 }} transition={{ duration: 0.25, ease: 'easeOut' }}>
               <div className="profile-dialog-topline"><span className="profile-dialog-mark">✳</span><button className="profile-close" type="button" aria-label="Close dialog" onClick={() => setActiveModal(null)}>×</button></div>
               {activeModal === 'exchange' && selectedMatch ? <>
                 <span className="section-kicker">SKILL EXCHANGE PROFILE</span>
@@ -440,7 +492,7 @@ function App() {
                   <button className="button profile-submit profile-field-wide" type="submit">Sign in <span>↗</span></button>
                 </form>
                 <div className="signin-signup-prompt"><span>New to KalaSetu?</span><button className="signin-signup-link" type="button" onClick={() => { setEmailError(''); setActiveModal('profile') }}>Sign up</button></div>
-                <p className="profile-demo-note signin-note">Account sign-in is a preview; authentication is not connected yet.</p>
+                <p className="profile-demo-note signin-note">Preview only: this does not authenticate you. Do not enter a real password.</p>
               </> : <>
               <span className="section-kicker">START WITH WHAT YOU LOVE</span>
               <h2 id="profile-dialog-title">Create your skill profile</h2>
@@ -452,6 +504,18 @@ function App() {
                   {emailError && <span className="profile-field-error" role="alert">{emailError}</span>}
                   <small id="profile-email-hint">Use your official @rnsit.ac.in address. Email verification will connect when the backend is ready.</small>
                 </label>
+                <div className="profile-field profile-field-wide">
+                  <label htmlFor="create-profile-password">Create password</label>
+                  <div className="password-input-wrap">
+                    <input id="create-profile-password" type={showProfilePassword ? 'text' : 'password'} autoComplete="new-password" aria-describedby="profile-password-hint" aria-invalid={Boolean(profilePasswordError)} placeholder="At least 12 characters" minLength={12} value={profilePassword} onChange={(event) => { setProfilePassword(event.target.value); if (profilePasswordError) setProfilePasswordError('') }} required />
+                    <button className="password-visibility-toggle" type="button" aria-label={showProfilePassword ? 'Hide password' : 'Show password'} aria-pressed={showProfilePassword} onClick={() => setShowProfilePassword((visible) => !visible)}>{showProfilePassword ? 'Hide' : 'Show'}</button>
+                  </div>
+                  {profilePasswordError ? <span className="profile-field-error" role="alert">{profilePasswordError}</span> : <small id="profile-password-hint">Use a unique password with at least 12 characters.</small>}
+                  {passwordStrength && <div className={`password-strength-meter is-${passwordStrength.level}`} role="meter" aria-label={`Password strength: ${passwordStrength.label}`} aria-valuemin="1" aria-valuemax="3" aria-valuenow={passwordStrength.score} aria-valuetext={passwordStrength.label}>
+                    <span className="password-strength-track" aria-hidden="true">{[1, 2, 3].map((step) => <i className={step <= passwordStrength.score ? 'is-active' : ''} key={step} />)}</span>
+                    <strong>{passwordStrength.level === 'weak' ? '⚠ ' : passwordStrength.level === 'strong' ? '✓ ' : ''}{passwordStrength.label}</strong>
+                  </div>}
+                </div>
                 <label className="profile-field">I can teach
                   <input type="text" placeholder="e.g. Guitar" value={profileDraft.teaches} onChange={updateProfile('teaches')} required />
                 </label>
@@ -461,7 +525,7 @@ function App() {
                 </label>
                 <GlassSelect fieldId="learn-level" label="My level" value={profileDraft.learnLevel} options={levelOptions} onChange={(learnLevel) => setProfileDraft((current) => ({ ...current, learnLevel }))} />
                 <GlassSelect fieldId="availability" label="When are you usually free?" value={profileDraft.availability} placeholder="Select your availability" options={availabilityOptions} error={availabilityError} onChange={(availability) => { setProfileDraft((current) => ({ ...current, availability })); setAvailabilityError('') }} />
-                <p className="profile-demo-note">This preview stays in the current browser session. Nothing is sent or saved to an account yet.</p>
+                <p className="profile-demo-note">UI preview only: no account is created. The password is cleared and not sent or saved.</p>
                 <button className="button profile-submit profile-field-wide" type="submit">Save my skill profile <span>↗</span></button>
               </form>
               </>}

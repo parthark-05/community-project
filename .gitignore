@@ -1,0 +1,23 @@
+# Environment files can contain credentials; commit only explicit examples.
+.env*
+!.env.example
+!.env.*.example
+**/.env*
+!**/.env.example
+!**/.env.*.example
+.envrc
+**/.envrc
+
+# Private key and certificate files.
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Generated files and installed dependencies.
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+coverage/
+**/coverage/

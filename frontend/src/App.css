@@ -17,6 +17,17 @@
 }
 
 * { box-sizing: border-box; }
+html::after {
+  content: '';
+  position: fixed;
+  z-index: 99999;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .3s ease, background-color .3s ease;
+}
+html[data-password-strength="weak"]::after { background: #D9353D; opacity: .2; }
+html[data-password-strength="medium"]::after { background: #E58A25; opacity: .18; }
 html {
   scroll-behavior: auto;
   scrollbar-width: none;
@@ -704,6 +715,39 @@ main::before, main::after { translate: 0 calc(var(--page-scroll, 0px) * .5); }
 @media (prefers-reduced-motion: reduce) { .glass-select-menu { animation: none; } }
 .profile-field input::placeholder { color: #9EAF9E; }
 .profile-field input:focus, .glass-select-trigger:focus-visible { border-color: #8B5CF6; box-shadow: 0 0 0 3px #8B5CF633; }
+.password-input-wrap { position: relative; }
+.password-input-wrap input { padding-right: 74px; }
+.password-visibility-toggle { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); min-width: 52px; min-height: 30px; padding: 0 8px; border: 1px solid #E8DCC433; border-radius: 999px; color: #E8DCC4; background: #E8DCC40D; font: 700 10px 'DM Sans', sans-serif; cursor: pointer; }
+.password-visibility-toggle:hover, .password-visibility-toggle:focus-visible { border-color: #C6A9FF88; color: #E2D2FF; outline: none; }
+.password-strength-meter { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 9px; margin-top: 1px; }
+.password-strength-track { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.password-strength-track i { height: 4px; border-radius: 999px; background: #E8DCC426; transition: background-color .2s ease, box-shadow .2s ease; }
+.password-strength-meter strong { font-size: 10px; }
+.password-strength-meter.is-weak strong { color: #FF8D8D; }
+.password-strength-meter.is-weak .password-strength-track .is-active { background: #F25F67; box-shadow: 0 0 8px #F25F6755; }
+.password-strength-meter.is-medium strong { color: #FFC46E; }
+.password-strength-meter.is-medium .password-strength-track .is-active { background: #F6A83D; box-shadow: 0 0 8px #F6A83D55; }
+.password-strength-meter.is-strong strong { color: #A8E2A4; }
+.password-strength-meter.is-strong .password-strength-track .is-active { background: #9CDD91; box-shadow: 0 0 8px #9CDD9155; }
+@keyframes password-shake-weak {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  20% { translate: -1.5px 0; rotate: -.12deg; }
+  40% { translate: 1.5px 0; rotate: .12deg; }
+  60% { translate: -1px 0; rotate: -.08deg; }
+  80% { translate: 1px 0; rotate: .08deg; }
+}
+@keyframes password-shake-medium {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  25% { translate: -1px 0; rotate: -.08deg; }
+  50% { translate: 1px 0; rotate: .08deg; }
+  75% { translate: -.5px 0; rotate: -.04deg; }
+}
+.profile-dialog.password-shake-weak { animation: password-shake-weak .32s ease-in-out infinite; }
+.profile-dialog.password-shake-medium { animation: password-shake-medium .82s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .profile-dialog.password-shake-weak,
+  .profile-dialog.password-shake-medium { animation: none; }
+}
 .profile-field small { color: #AAB9A8; font-size: 10px; font-weight: 400; line-height: 1.5; }
 .profile-field input[aria-invalid="true"] { border-color: #F08B86; box-shadow: 0 0 0 3px #F08B8626; }
 .profile-field-error { color: #FFB0A9; font-size: 11px; font-weight: 600; line-height: 1.45; }
