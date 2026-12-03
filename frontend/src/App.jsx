@@ -1,8 +1,10 @@
 import './App.css'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import FluidCursor from './components/FluidCursor.jsx'
+
+const CampusExchangeMap = lazy(() => import('./components/CampusExchangeMap.jsx'))
 
 const categories = [
   { icon: '♫', name: 'Music', detail: 'Guitar, vocals, piano' },
@@ -87,6 +89,10 @@ function App() {
   const [signInDraft, setSignInDraft] = useState({ email: '', password: '' })
   const [signInMessage, setSignInMessage] = useState('')
   const [savedProfile, setSavedProfile] = useState(null)
+  const [selectedMatch, setSelectedMatch] = useState(null)
+  const [requestPrepared, setRequestPrepared] = useState(false)
+  const [showProposalForm, setShowProposalForm] = useState(false)
+  const [requestDraft, setRequestDraft] = useState({ date: '', time: '', place: '' })
   const [scrollProgress, setScrollProgress] = useState(0)
   const scrollDragRef = useRef(false)
 
@@ -358,6 +364,7 @@ function App() {
                 <div className="match-skill"><span className="match-label">CAN TEACH</span><strong>{match.teaches}</strong><span className="match-level">{match.level}</span></div>
                 <div className="match-skill wants"><span className="match-label">HOPES TO LEARN</span><strong>{match.wants}</strong></div>
                 <span className="match-category">{match.category}</span>
+                <button className="match-card-action" type="button" onClick={() => { setSelectedMatch(match); setRequestPrepared(false); setShowProposalForm(false); setRequestDraft({ date: '', time: '', place: '' }); setActiveModal('exchange') }}>View exchange <span>↗</span></button>
               </motion.article>
             ))}
           </AnimatePresence>
@@ -387,7 +394,38 @@ function App() {
             <FluidCursor insideModal />
             <motion.section className={`profile-dialog ${activeModal === 'signin' ? 'signin-dialog' : ''}`} role="dialog" aria-modal="true" aria-labelledby="profile-dialog-title" initial={{ opacity: 0, y: 22, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.98 }} transition={{ duration: 0.25, ease: 'easeOut' }}>
               <div className="profile-dialog-topline"><span className="profile-dialog-mark">✳</span><button className="profile-close" type="button" aria-label="Close dialog" onClick={() => setActiveModal(null)}>×</button></div>
-              {activeModal === 'signin' ? <>
+              {activeModal === 'exchange' && selectedMatch ? <>
+                <span className="section-kicker">SKILL EXCHANGE PROFILE</span>
+                <h2 id="profile-dialog-title">Meet {selectedMatch.name}</h2>
+                <p className="profile-dialog-copy">See what you could teach each other and decide whether to start a conversation.</p>
+                <div className="exchange-detail-top"><span className={`avatar ${selectedMatch.avatar}`}>{selectedMatch.initial}</span><span><strong>{selectedMatch.distance} from campus</strong><small>Usually free: {selectedMatch.availability}</small></span><span className="match-category">{selectedMatch.category}</span></div>
+                <div className="exchange-detail-grid">
+                  <div><span className="match-label">THEY CAN TEACH</span><strong>{selectedMatch.teaches}</strong><small>{selectedMatch.level} level</small></div>
+                  <span className="exchange-detail-arrow" aria-hidden="true">↔</span>
+                  <div><span className="match-label">THEY WANT TO LEARN</span><strong>{selectedMatch.wants}</strong><small>Share your level in your profile</small></div>
+                </div>
+                <div className="exchange-local-note"><span>⌖</span><span><strong>Within the campus community</strong><small>Session check-in is available within 5 km of RNSIT.</small></span></div>
+                <Suspense fallback={<div className="campus-map-loading">Preparing the campus map…</div>}><CampusExchangeMap match={selectedMatch} /></Suspense>
+                {!requestPrepared && !showProposalForm && <button className="button profile-submit" type="button" onClick={() => setShowProposalForm(true)}>Propose a session <span>↗</span></button>}
+                {showProposalForm && <form className="session-proposal-form" onSubmit={(event) => { event.preventDefault(); setRequestPrepared(true); setShowProposalForm(false) }}>
+                  <div><strong>Suggest a time to learn together</strong><small>Choose a time and a place you both agree on.</small></div>
+                  <div className="session-proposal-fields">
+                    <label className="profile-field">Date<input type="date" min={new Date().toISOString().slice(0, 10)} value={requestDraft.date} onChange={(event) => setRequestDraft((current) => ({ ...current, date: event.target.value }))} required /></label>
+                    <label className="profile-field">Time<input type="time" value={requestDraft.time} onChange={(event) => setRequestDraft((current) => ({ ...current, time: event.target.value }))} required /></label>
+                    <label className="profile-field profile-field-wide">Meeting place<input type="text" placeholder="e.g., RNSIT library or a nearby park" value={requestDraft.place} onChange={(event) => setRequestDraft((current) => ({ ...current, place: event.target.value }))} maxLength={80} required /></label>
+                  </div>
+                  <small className="session-zone-hint">Session location is agreed between you. Check-in and checkout must happen within 5 km of RNSIT.</small>
+                  <div className="session-proposal-actions"><button className="button profile-submit" type="submit">Preview request <span>↗</span></button><button className="session-cancel" type="button" onClick={() => setShowProposalForm(false)}>Cancel</button></div>
+                </form>}
+                {requestPrepared && <div className="request-tracker" role="status">
+                  <div className="request-tracker-heading"><span className="section-kicker">SESSION REQUEST · LOCAL PREVIEW</span><span className="request-status-pill">Awaiting response</span></div>
+                  <strong className="request-tracker-title">Proposed session with {selectedMatch.name}</strong>
+                  <div className="request-session-summary"><span>◷ {new Date(`${requestDraft.date}T${requestDraft.time}`).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span><span>⌖ {requestDraft.place}</span></div>
+                  <div className="request-tracker-steps"><span className="is-complete"><i>✓</i> Request prepared</span><span className="is-current"><i>02</i> Waiting for their response</span><span><i>03</i> Agree and confirm</span><span><i>04</i> Shared check-in code after acceptance</span></div>
+                  <button className="request-edit-button" type="button" onClick={() => { setRequestPrepared(false); setShowProposalForm(true) }}>Edit proposal</button>
+                </div>}
+                <p className="profile-demo-note">Preview only: requests, responses, and check-in codes are not connected to a service yet.</p>
+              </> : activeModal === 'signin' ? <>
                 <span className="section-kicker">REGISTERED MEMBERS</span>
                 <h2 id="profile-dialog-title">Sign in</h2>
                 <p className="profile-dialog-copy">Already have a KalaSetu account? Sign in with your registered RNSIT college email and password.</p>
