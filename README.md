@@ -14,13 +14,4 @@ npm install
 npm run dev
 ```
 
-## Team folders
-
-Each folder contains the scope and handoff notes for that role:
-
-- `team/frontend/person-1-partha/`
-- `team/frontend/person-2-prarthana/`
-- `team/backend/person-1-nithika/`
-- `team/backend/person-2-riya/`
-
-Coordinate shared components, API shapes, and changes before integrating work. Keep credentials and private keys out of Git; use local environment files for secrets.
+Keep credentials and private keys out of Git; use local environment files for secrets.
