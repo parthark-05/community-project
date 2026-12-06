@@ -1,0 +1,19 @@
+/* Additions for live discovery. Cards, chips, search and the empty state reuse existing styles. */
+.discovery-more { color: #7045CE; font-weight: 600; }
+.discovery-reason { margin: 8px 0 10px; color: #4F5B49; font-size: 10px; line-height: 1.5; }
+.discovery-reason .match-category { margin-right: 4px; }
+.discovery-note { margin: 0 0 14px; color: #C1C9B9; font-size: 12px; }
+.discovery-note .text-link { margin-left: 6px; }
+.discovery-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 13px; margin-bottom: 20px; }
+.discovery-field { display: grid; gap: 6px; color: #E8DCC4; font: 700 11px 'DM Sans', sans-serif; }
+.discovery-field input { height: 42px; padding: 0 12px; border: 1px solid #E8DCC44D; border-radius: 11px; outline: none; color: #E8DCC4; background: transparent; font: 500 12px 'DM Sans', sans-serif; }
+.discovery-field input:focus { border-color: #8B5CF6; box-shadow: 0 0 0 3px #8B5CF622; }
+.discovery-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.discovery-clear { justify-self: start; }
+.match-grid.is-loading { opacity: .55; transition: opacity .2s; }
+.discovery-pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 22px; color: #D2DCCB; font-size: 11px; }
+.discovery-pager .filter-chip:disabled { opacity: .4; cursor: not-allowed; }
+.exchange-detail-grid strong small { color: #C6A9FF; }
+@media (max-width: 560px) {
+  .discovery-filters { grid-template-columns: 1fr; }
+}

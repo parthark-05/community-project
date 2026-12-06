@@ -3,6 +3,12 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import FluidCursor from './components/FluidCursor.jsx'
+import AuthFlow from './components/auth/AuthFlow.jsx'
+import ProfileForm from './components/profile/ProfileForm.jsx'
+import DiscoverySection from './components/discovery/DiscoverySection.jsx'
+import PersonDetail from './components/discovery/PersonDetail.jsx'
+import { useAuth } from './auth/useAuth.js'
+import { useProfile } from './profile/useProfile.js'
 
 const CampusExchangeMap = lazy(() => import('./components/CampusExchangeMap.jsx'))
 
@@ -31,90 +37,22 @@ function BrandMark() {
   )
 }
 
-function GlassSelect({ fieldId, label, value, placeholder, options, onChange, error }) {
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef(null)
-
-  useEffect(() => {
-    if (!open) return undefined
-    const closeOnOutsideClick = (event) => {
-      if (!rootRef.current?.contains(event.target)) setOpen(false)
-    }
-    const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', closeOnOutsideClick)
-    window.addEventListener('keydown', closeOnEscape)
-    return () => {
-      document.removeEventListener('mousedown', closeOnOutsideClick)
-      window.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [open])
-
-  return (
-    <div className="profile-field glass-select-field" ref={rootRef}>
-      <span id={`${fieldId}-label`}>{label}</span>
-      <button className="glass-select-trigger" type="button" aria-labelledby={`${fieldId}-label`} aria-haspopup="listbox" aria-expanded={open} aria-controls={`${fieldId}-options`} aria-invalid={Boolean(error)} onClick={() => setOpen((current) => !current)}>
-        <span>{value || placeholder}</span><span className={`glass-select-chevron ${open ? 'is-open' : ''}`} aria-hidden="true">⌄</span>
-      </button>
-      {open && <div className="glass-select-menu" id={`${fieldId}-options`} role="listbox" aria-labelledby={`${fieldId}-label`}>
-        {options.map((option) => <button className={`glass-select-option ${value === option.label ? 'is-selected' : ''}`} type="button" role="option" aria-selected={value === option.label} key={option.label} onClick={() => { onChange(option.label); setOpen(false) }}>
-          <span className="glass-select-option-icon">{option.icon}</span><span>{option.label}</span>{value === option.label && <span className="glass-select-option-check">✓</span>}
-        </button>)}
-      </div>}
-      {error && <span className="profile-field-error" role="alert">{error}</span>}
-    </div>
-  )
-}
-
-const levelOptions = [
-  { label: 'Beginner', icon: '◌' },
-  { label: 'Intermediate', icon: '◉' },
-  { label: 'Advanced', icon: '✦' },
-]
-const availabilityOptions = [
-  { label: 'Weekday mornings', icon: '☼' },
-  { label: 'Weekday evenings', icon: '☾' },
-  { label: 'Weekends', icon: '✳' },
-  { label: 'Flexible', icon: '↔' },
-]
-
-function getPasswordStrength(password) {
-  if (!password) return null
-  const checks = [
-    password.length >= 8,
-    password.length >= 12,
-    password.length >= 16,
-    /[a-z]/.test(password) && /[A-Z]/.test(password),
-    /\d/.test(password),
-    /[^A-Za-z0-9]/.test(password),
-  ]
-  const score = checks.filter(Boolean).length
-  if (password.length < 12 || score <= 2) return { label: 'Weak', level: 'weak', score: 1 }
-  if (password.length >= 16 && score >= 5) return { label: 'Strong', level: 'strong', score: 3 }
-  return { label: 'Medium', level: 'medium', score: 2 }
-}
-
 function App() {
+  const { status: authStatus, user, notice: authNotice, dismissNotice, signOut } = useAuth()
+  const { status: profileStatus, profile, error: profileError, reload: reloadProfile } = useProfile()
+  const [signingOut, setSigningOut] = useState(false)
+  const [profileNotice, setProfileNotice] = useState('')
+  const promptedFor = useRef(null)
   const [activeCategory, setActiveCategory] = useState('All skills')
   const [skillSearch, setSkillSearch] = useState('')
   const [activeModal, setActiveModal] = useState(null)
-  const [profileDraft, setProfileDraft] = useState({ collegeEmail: '', teaches: '', teachLevel: 'Beginner', wantsToLearn: '', learnLevel: 'Beginner', availability: '' })
-  const [profilePassword, setProfilePassword] = useState('')
-  const [profilePasswordError, setProfilePasswordError] = useState('')
-  const [showProfilePassword, setShowProfilePassword] = useState(false)
-  const [emailError, setEmailError] = useState('')
-  const [availabilityError, setAvailabilityError] = useState('')
-  const [signInDraft, setSignInDraft] = useState({ email: '', password: '' })
-  const [signInMessage, setSignInMessage] = useState('')
-  const [savedProfile, setSavedProfile] = useState(null)
   const [selectedMatch, setSelectedMatch] = useState(null)
+  const [selectedPerson, setSelectedPerson] = useState(null)
   const [requestPrepared, setRequestPrepared] = useState(false)
   const [showProposalForm, setShowProposalForm] = useState(false)
   const [requestDraft, setRequestDraft] = useState({ date: '', time: '', place: '' })
   const [scrollProgress, setScrollProgress] = useState(0)
   const scrollDragRef = useRef(false)
-  const passwordStrength = getPasswordStrength(profilePassword)
 
   useEffect(() => {
     let frame = 0
@@ -199,72 +137,41 @@ function App() {
     }
   }, [activeModal])
 
+  // The profile dialog is only for signed-in members; close it if the session ends
   useEffect(() => {
-    if (activeModal !== 'signin') return undefined
-    return () => setSignInDraft((current) => current.password ? { ...current, password: '' } : current)
-  }, [activeModal])
+    if (authStatus === 'unauthenticated') {
+      setActiveModal((current) => (current === 'profile' || current === 'person' ? null : current))
+      setSelectedPerson(null)
+      setProfileNotice('')
+      promptedFor.current = null
+    }
+  }, [authStatus])
 
+  // Members who have not finished their profile are taken to it once per sign-in
+  const profileIncomplete = profileStatus === 'ready' && !profile.profileCompleted
   useEffect(() => {
-    if (activeModal !== 'profile') return undefined
-    return () => {
-      setProfilePassword('')
-      setProfilePasswordError('')
-      setShowProfilePassword(false)
-    }
-  }, [activeModal])
+    if (!profileIncomplete || !user || promptedFor.current === user.publicId) return
+    promptedFor.current = user.publicId
+    setActiveModal((current) => current ?? 'profile')
+  }, [profileIncomplete, user])
 
-  useEffect(() => {
-    const root = document.documentElement
-    if (activeModal === 'profile' && passwordStrength) {
-      root.dataset.passwordStrength = passwordStrength.level
-    } else {
-      delete root.dataset.passwordStrength
-    }
-    return () => delete root.dataset.passwordStrength
-  }, [activeModal, passwordStrength?.level])
+  const openJoin = () => setActiveModal(user ? 'profile' : 'signup')
 
-  const updateProfile = (field) => (event) => {
-    setProfileDraft((current) => ({ ...current, [field]: event.target.value }))
-  }
-
-  const saveProfilePreview = (event) => {
-    event.preventDefault()
-    if (!/^[^\s@]+@rnsit\.ac\.in$/i.test(profileDraft.collegeEmail.trim())) {
-      setEmailError('Please use your official RNSIT email ending in @rnsit.ac.in.')
-      return
-    }
-    if (!profileDraft.availability) {
-      setAvailabilityError('Choose when you are usually free.')
-      return
-    }
-    if (profilePassword.length < 12) {
-      setProfilePasswordError('Use at least 12 characters for your password.')
-      return
-    }
-    if (!event.currentTarget.checkValidity()) {
-      event.currentTarget.reportValidity()
-      return
-    }
-    setEmailError('')
-    setProfilePasswordError('')
-    setSavedProfile(profileDraft)
-    setProfilePassword('')
+  const handleSignOut = async () => {
+    if (signingOut) return
+    setSigningOut(true)
+    const ended = await signOut()
+    setSigningOut(false)
+    if (!ended) return
+    // Nothing from the signed-in session stays on screen
     setActiveModal(null)
+    setSelectedPerson(null)
+    setProfileNotice('')
   }
 
-  const submitSignIn = (event) => {
-    event.preventDefault()
-    if (!/^[^\s@]+@rnsit\.ac\.in$/i.test(signInDraft.email.trim())) {
-      setSignInMessage('Use your official RNSIT email ending in @rnsit.ac.in.')
-      setSignInDraft((current) => ({ ...current, password: '' }))
-      return
-    }
-    if (!signInDraft.password) {
-      setSignInMessage('Enter your password to continue.')
-      return
-    }
-    setSignInMessage('Sign-in will be available once account authentication is connected.')
-    setSignInDraft((current) => ({ ...current, password: '' }))
+  const handleProfileSaved = (result) => {
+    setActiveModal(null)
+    setProfileNotice(result === 'created' ? 'Your skill profile is set up. Welcome to KalaSetu!' : 'Your profile changes were saved.')
   }
 
   const visibleMatches = exampleMatches.filter((match) => {
@@ -322,16 +229,43 @@ function App() {
           <motion.a href="#how-it-works" whileTap={{ scale: 0.94, rotateX: 9, rotateY: 4 }} style={{ transformPerspective: 650 }}>How it works</motion.a>
         </nav>
         <div className="nav-actions">
-          <button className="sign-in" type="button" onClick={() => { setSignInMessage(''); setActiveModal('signin') }}>Sign in</button>
-          <button className="button button-small" type="button" onClick={() => setActiveModal('profile')}>Join the community <span>↗</span></button>
+          {authStatus === 'unauthenticated' && <>
+            <button className="sign-in" type="button" onClick={() => setActiveModal('signin')}>Sign in</button>
+            <button className="button button-small" type="button" onClick={openJoin}>Join the community <span>↗</span></button>
+          </>}
+          {authStatus === 'authenticated' && <>
+            {profileStatus === 'ready' && <span className="account-chip">{profile.name || 'Signed in'}</span>}
+            {profileStatus === 'ready' && <button className="sign-in" type="button" onClick={() => setActiveModal('profile')}>{profile.profileCompleted ? 'Edit profile' : 'Finish profile'}</button>}
+            <button className="button button-small" type="button" disabled={signingOut} onClick={handleSignOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
+          </>}
         </div>
       </header>
 
-      {savedProfile && (
+      {authNotice && (
+        <div className="auth-notice page-width" role="alert">
+          <span>{authNotice}</span>
+          <button type="button" onClick={dismissNotice}>Dismiss</button>
+        </div>
+      )}
+
+      {user && profileStatus === 'loading' && <div className="profile-save-notice page-width" role="status"><span>Loading your profile…</span></div>}
+      {user && profileStatus === 'error' && (
+        <div className="profile-save-notice page-width" role="alert">
+          <span><strong>Could not load your profile</strong><small>{profileError}</small></span>
+          <button type="button" onClick={reloadProfile}>Try again</button>
+        </div>
+      )}
+      {profileIncomplete && !profileNotice && (
+        <div className="profile-save-notice page-width" role="status">
+          <span><strong>Finish your skill profile</strong><small>Add what you can teach and want to learn to start exchanging skills.</small></span>
+          <button type="button" onClick={() => setActiveModal('profile')}>Continue</button>
+        </div>
+      )}
+      {profileNotice && (
         <motion.div className="profile-save-notice page-width" role="status" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
           <span className="profile-save-check">✓</span>
-          <span><strong>Skill profile preview saved</strong><small>{savedProfile.teaches} · {savedProfile.teachLevel} <span aria-hidden="true">↔</span> {savedProfile.wantsToLearn} · {savedProfile.learnLevel}</small></span>
-          <button type="button" onClick={() => setActiveModal('profile')}>Edit profile</button>
+          <span><strong>{profileNotice}</strong></span>
+          <button type="button" onClick={() => setProfileNotice('')}>Dismiss</button>
         </motion.div>
       )}
 
@@ -397,6 +331,9 @@ function App() {
       </section>
 
       <section className="matches page-width" id="matches">
+        {user && profileStatus === 'ready' ? (
+          <DiscoverySection onView={(person) => { setSelectedPerson(person); setActiveModal('person') }} onFinishProfile={() => setActiveModal('profile')} />
+        ) : <>
         <div className="section-heading matches-heading">
           <div><span className="section-kicker">START WITH A SHARED INTEREST</span><h2>People to learn with</h2><p className="matches-subtitle">Example campus profiles · shown for the design preview</p></div>
           <label className="skill-search"><span aria-hidden="true">⌕</span><input value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} placeholder="Search skills or people" aria-label="Search example skill matches" /><kbd>/</kbd></label>
@@ -422,10 +359,11 @@ function App() {
           </AnimatePresence>
           {visibleMatches.length === 0 && <div className="empty-matches"><span>✳</span><h3>No example matches yet</h3><p>Try another skill or category.</p><button type="button" className="text-link" onClick={() => { setActiveCategory('All skills'); setSkillSearch('') }}>Clear filters ↗</button></div>}
         </motion.div>
+        </>}
       </section>
 
       <section className="how page-width" id="how-it-works">
-        <div className="how-heading"><span className="section-kicker">SIMPLE, HUMAN, LOCAL</span><h2>Learning is better<br />when it goes both ways.</h2><p>No fees to book. Just people sharing what they love, building skills and community along the way.</p><button className="button button-light" type="button" onClick={() => setActiveModal('profile')}>Get started <span>↗</span></button></div>
+        <div className="how-heading"><span className="section-kicker">SIMPLE, HUMAN, LOCAL</span><h2>Learning is better<br />when it goes both ways.</h2><p>No fees to book. Just people sharing what they love, building skills and community along the way.</p>{user ? <a className="button button-light" href="#matches">Browse examples <span>↗</span></a> : <button className="button button-light" type="button" onClick={openJoin}>Get started <span>↗</span></button>}</div>
         <div className="steps">
           <article className="step"><span className="step-number">01</span><div><h3>Put your skills out there</h3><p>Tell the community what you can teach and what you’re excited to learn.</p></div><span className="step-symbol">✳</span></article>
           <article className="step"><span className="step-number">02</span><div><h3>Find your kind of match</h3><p>Browse people, skill levels and availability across your campus community.</p></div><span className="step-symbol">⌕</span></article>
@@ -444,7 +382,7 @@ function App() {
           {activeModal && (
           <motion.div className="profile-modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveModal(null) }}>
             <FluidCursor insideModal />
-            <motion.section className={`profile-dialog ${activeModal === 'signin' ? 'signin-dialog' : ''} ${activeModal === 'profile' && passwordStrength ? `password-shake-${passwordStrength.level}` : ''}`} role="dialog" aria-modal="true" aria-labelledby="profile-dialog-title" initial={{ opacity: 0, y: 22, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.98 }} transition={{ duration: 0.25, ease: 'easeOut' }}>
+            <motion.section className={`profile-dialog ${activeModal === 'signin' || activeModal === 'signup' ? 'signin-dialog' : ''}`} role="dialog" aria-modal="true" aria-labelledby="profile-dialog-title" initial={{ opacity: 0, y: 22, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.98 }} transition={{ duration: 0.25, ease: 'easeOut' }}>
               <div className="profile-dialog-topline"><span className="profile-dialog-mark">✳</span><button className="profile-close" type="button" aria-label="Close dialog" onClick={() => setActiveModal(null)}>×</button></div>
               {activeModal === 'exchange' && selectedMatch ? <>
                 <span className="section-kicker">SKILL EXCHANGE PROFILE</span>
@@ -477,58 +415,13 @@ function App() {
                   <button className="request-edit-button" type="button" onClick={() => { setRequestPrepared(false); setShowProposalForm(true) }}>Edit proposal</button>
                 </div>}
                 <p className="profile-demo-note">Preview only: requests, responses, and check-in codes are not connected to a service yet.</p>
-              </> : activeModal === 'signin' ? <>
-                <span className="section-kicker">REGISTERED MEMBERS</span>
-                <h2 id="profile-dialog-title">Sign in</h2>
-                <p className="profile-dialog-copy">Already have a KalaSetu account? Sign in with your registered RNSIT college email and password.</p>
-                <form className="profile-form signin-form" onSubmit={submitSignIn} noValidate>
-                  <label className="profile-field profile-field-wide">RNSIT college email
-                    <input type="email" autoComplete="email" placeholder="you@rnsit.ac.in" value={signInDraft.email} onChange={(event) => { setSignInDraft((current) => ({ ...current, email: event.target.value })); setSignInMessage('') }} required />
-                  </label>
-                  <label className="profile-field profile-field-wide">Password
-                    <input type="password" autoComplete="current-password" placeholder="Enter your password" value={signInDraft.password} onChange={(event) => { setSignInDraft((current) => ({ ...current, password: event.target.value })); setSignInMessage('') }} required />
-                  </label>
-                  {signInMessage && <p className="profile-form-message" role="status">{signInMessage}</p>}
-                  <button className="button profile-submit profile-field-wide" type="submit">Sign in <span>↗</span></button>
-                </form>
-                <div className="signin-signup-prompt"><span>New to KalaSetu?</span><button className="signin-signup-link" type="button" onClick={() => { setEmailError(''); setActiveModal('profile') }}>Sign up</button></div>
-                <p className="profile-demo-note signin-note">Preview only: this does not authenticate you. Do not enter a real password.</p>
-              </> : <>
-              <span className="section-kicker">START WITH WHAT YOU LOVE</span>
-              <h2 id="profile-dialog-title">Create your skill profile</h2>
-              <p className="profile-dialog-copy">Share what you can teach and what you’re excited to learn. You can update this later.</p>
-
-              <form className="profile-form" onSubmit={saveProfilePreview} noValidate>
-                <label className="profile-field profile-field-wide">RNSIT college email
-                  <input type="email" autoComplete="email" aria-describedby="profile-email-hint" aria-invalid={Boolean(emailError)} placeholder="you@rnsit.ac.in" value={profileDraft.collegeEmail} onChange={(event) => { updateProfile('collegeEmail')(event); if (emailError) setEmailError('') }} required />
-                  {emailError && <span className="profile-field-error" role="alert">{emailError}</span>}
-                  <small id="profile-email-hint">Use your official @rnsit.ac.in address. Email verification will connect when the backend is ready.</small>
-                </label>
-                <div className="profile-field profile-field-wide">
-                  <label htmlFor="create-profile-password">Create password</label>
-                  <div className="password-input-wrap">
-                    <input id="create-profile-password" type={showProfilePassword ? 'text' : 'password'} autoComplete="new-password" aria-describedby="profile-password-hint" aria-invalid={Boolean(profilePasswordError)} placeholder="At least 12 characters" minLength={12} value={profilePassword} onChange={(event) => { setProfilePassword(event.target.value); if (profilePasswordError) setProfilePasswordError('') }} required />
-                    <button className="password-visibility-toggle" type="button" aria-label={showProfilePassword ? 'Hide password' : 'Show password'} aria-pressed={showProfilePassword} onClick={() => setShowProfilePassword((visible) => !visible)}>{showProfilePassword ? 'Hide' : 'Show'}</button>
-                  </div>
-                  {profilePasswordError ? <span className="profile-field-error" role="alert">{profilePasswordError}</span> : <small id="profile-password-hint">Use a unique password with at least 12 characters.</small>}
-                  {passwordStrength && <div className={`password-strength-meter is-${passwordStrength.level}`} role="meter" aria-label={`Password strength: ${passwordStrength.label}`} aria-valuemin="1" aria-valuemax="3" aria-valuenow={passwordStrength.score} aria-valuetext={passwordStrength.label}>
-                    <span className="password-strength-track" aria-hidden="true">{[1, 2, 3].map((step) => <i className={step <= passwordStrength.score ? 'is-active' : ''} key={step} />)}</span>
-                    <strong>{passwordStrength.level === 'weak' ? '⚠ ' : passwordStrength.level === 'strong' ? '✓ ' : ''}{passwordStrength.label}</strong>
-                  </div>}
-                </div>
-                <label className="profile-field">I can teach
-                  <input type="text" placeholder="e.g. Guitar" value={profileDraft.teaches} onChange={updateProfile('teaches')} required />
-                </label>
-                <GlassSelect fieldId="teach-level" label="My level" value={profileDraft.teachLevel} options={levelOptions} onChange={(teachLevel) => setProfileDraft((current) => ({ ...current, teachLevel }))} />
-                <label className="profile-field">I want to learn
-                  <input type="text" placeholder="e.g. Dancing" value={profileDraft.wantsToLearn} onChange={updateProfile('wantsToLearn')} required />
-                </label>
-                <GlassSelect fieldId="learn-level" label="My level" value={profileDraft.learnLevel} options={levelOptions} onChange={(learnLevel) => setProfileDraft((current) => ({ ...current, learnLevel }))} />
-                <GlassSelect fieldId="availability" label="When are you usually free?" value={profileDraft.availability} placeholder="Select your availability" options={availabilityOptions} error={availabilityError} onChange={(availability) => { setProfileDraft((current) => ({ ...current, availability })); setAvailabilityError('') }} />
-                <p className="profile-demo-note">UI preview only: no account is created. The password is cleared and not sent or saved.</p>
-                <button className="button profile-submit profile-field-wide" type="submit">Save my skill profile <span>↗</span></button>
-              </form>
-              </>}
+              </> : activeModal === 'person' && selectedPerson ? (
+                <PersonDetail profile={selectedPerson} />
+              ) : activeModal === 'signin' || activeModal === 'signup' ? (
+                <AuthFlow key={activeModal} mode={activeModal} onSwitchMode={setActiveModal} onDone={() => setActiveModal(null)} />
+              ) : user && profileStatus === 'ready' ? (
+                <ProfileForm key={profile.profileCompleted ? 'edit' : 'create'} onSaved={handleProfileSaved} onCancel={() => setActiveModal(null)} />
+              ) : null}
             </motion.section>
           </motion.div>
           )}
