@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import SkillLevel from '../components/SkillLevel.jsx'
+import DropdownSelect from '../components/DropdownSelect.jsx'
 import { initialOpenRequests, sampleStudents, skillCategories, normalizeSkill } from '../data/mockCampusData.js'
 import { getRankInfo } from '../utils/xpSystem.js'
 
@@ -48,8 +49,8 @@ export default function ExplorePage({ user, navigate, openRequests, setOpenReque
     {tab === 'mutual' && !user && <div className="demo-info">Turn on Demo Mode in the navbar to see a sample mutual match.</div>}
     <div className="explore-filters">
       <label className="skill-search"><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search people or skills" aria-label="Search people or skills" /></label>
-      <label className="profile-field"><span className="sr-only">Category</span><select value={category} onChange={(event) => setCategory(event.target.value)}><option>All skills</option>{skillCategories.map((item) => <option key={item.name}>{item.name}</option>)}</select></label>
-      <label className="profile-field"><span className="sr-only">Skill level</span><select value={level} onChange={(event) => setLevel(event.target.value)}><option>Any level</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
+      <DropdownSelect fieldId="explore-category" label="Category" className="explore-category-filter" value={category} options={['All skills', ...skillCategories]} onChange={setCategory} />
+      <DropdownSelect fieldId="explore-level" label="Skill level" className="explore-level-filter" value={level} options={['Any level', ...['Beginner', 'Intermediate', 'Advanced']]} onChange={setLevel} />
       <span className="zone-chip"><span /> Within 5 km of RNSIT</span>
     </div>
     <div className="match-grid explore-match-grid">
@@ -72,8 +73,8 @@ export default function ExplorePage({ user, navigate, openRequests, setOpenReque
       {notice && <p className="success-note" role="status">{notice}</p>}
       {composing && <form className="request-compose-card" onSubmit={postRequest}>
         <label className="profile-field">What would you like to learn or share?<textarea value={requestText} onChange={(event) => setRequestText(event.target.value)} placeholder="Free after 4 PM near RNSIT Canteen to learn basic Premiere Pro — can teach acoustic guitar." maxLength={180} required /></label>
-        <label className="profile-field">Category<select value={requestCategory} onChange={(event) => setRequestCategory(event.target.value)}>{skillCategories.map((item) => <option key={item.name}>{item.name}</option>)}</select></label>
-        <label className="profile-field">When<select value={requestWhen} onChange={(event) => setRequestWhen(event.target.value)}><option>Flexible</option><option>Today · after 4 PM</option><option>Weekday evenings</option><option>This weekend</option></select></label>
+        <DropdownSelect fieldId="request-category" label="Category" value={requestCategory} options={skillCategories} onChange={setRequestCategory} />
+        <DropdownSelect fieldId="request-when" label="When" value={requestWhen} options={['Flexible', 'Today · after 4 PM', 'Weekday evenings', 'This weekend']} onChange={setRequestWhen} />
         <button className="button" type="submit">Post campus request ↗</button>
       </form>}
       <div className="open-request-list">{openRequests.map((request) => <article className="open-request-card" key={request.id}>

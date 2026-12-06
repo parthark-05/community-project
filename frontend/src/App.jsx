@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import FluidCursor from './components/FluidCursor.jsx'
 import AppNav from './components/AppNav.jsx'
+import DropdownSelect from './components/DropdownSelect.jsx'
 import SkillLevel from './components/SkillLevel.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import ExplorePage from './pages/ExplorePage.jsx'
@@ -24,42 +25,6 @@ function BrandMark() {
         <path d="M32 25.5H21.5a6.5 6.5 0 0 1 0-13H26a6 6 0 0 1 0 12h-2" />
       </svg>
     </span>
-  )
-}
-
-function GlassSelect({ fieldId, label, value, placeholder, options, onChange, error }) {
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef(null)
-
-  useEffect(() => {
-    if (!open) return undefined
-    const closeOnOutsideClick = (event) => {
-      if (!rootRef.current?.contains(event.target)) setOpen(false)
-    }
-    const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', closeOnOutsideClick)
-    window.addEventListener('keydown', closeOnEscape)
-    return () => {
-      document.removeEventListener('mousedown', closeOnOutsideClick)
-      window.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [open])
-
-  return (
-    <div className="profile-field glass-select-field" ref={rootRef}>
-      <span id={`${fieldId}-label`}>{label}</span>
-      <button className="glass-select-trigger" type="button" aria-labelledby={`${fieldId}-label`} aria-haspopup="listbox" aria-expanded={open} aria-controls={`${fieldId}-options`} aria-invalid={Boolean(error)} onClick={() => setOpen((current) => !current)}>
-        <span>{value || placeholder}</span><span className={`glass-select-chevron ${open ? 'is-open' : ''}`} aria-hidden="true">⌄</span>
-      </button>
-      {open && <div className="glass-select-menu" id={`${fieldId}-options`} role="listbox" aria-labelledby={`${fieldId}-label`}>
-        {options.map((option) => <button className={`glass-select-option ${value === option.label ? 'is-selected' : ''}`} type="button" role="option" aria-selected={value === option.label} key={option.label} onClick={() => { onChange(option.label); setOpen(false) }}>
-          <span className="glass-select-option-icon">{option.icon}</span><span>{option.label}</span>{value === option.label && <span className="glass-select-option-check">✓</span>}
-        </button>)}
-      </div>}
-      {error && <span className="profile-field-error" role="alert">{error}</span>}
-    </div>
   )
 }
 
@@ -241,10 +206,16 @@ function App() {
     const timer = window.setTimeout(() => document.getElementById(decodeURIComponent(targetId))?.scrollIntoView({ behavior: 'smooth' }), 80)
     return () => window.clearTimeout(timer)
   }, [location])
-  useEffect(() => { window.localStorage.setItem('kalasetu-demo-mode', String(demoMode)) }, [demoMode])
-  useEffect(() => { window.localStorage.setItem('kalasetu-demo-user', JSON.stringify(demoUser)) }, [demoUser])
+  useEffect(() => {
+    if (demoMode) window.localStorage.setItem('kalasetu-demo-mode', 'true')
+    else window.localStorage.removeItem('kalasetu-demo-mode')
+  }, [demoMode])
+  useEffect(() => {
+    if (demoMode) window.localStorage.setItem('kalasetu-demo-user', JSON.stringify(demoUser))
+  }, [demoMode, demoUser])
   useEffect(() => {
     if (registeredUser) window.localStorage.setItem('kalasetu-user', JSON.stringify(registeredUser))
+    else window.localStorage.removeItem('kalasetu-user')
   }, [registeredUser])
   const toggleDemo = () => {
     setDemoMode((enabled) => !enabled)
@@ -258,6 +229,15 @@ function App() {
   }
   const updateActiveUser = (profile) => demoMode ? setDemoUser(profile) : setRegisteredUser(profile)
   const demoLogin = () => { setDemoMode(true); navigate('/dashboard') }
+  const logout = () => {
+    setDemoMode(false)
+    setRegisteredUser(null)
+    setDemoUser(demoStudent)
+    window.localStorage.removeItem('kalasetu-demo-mode')
+    window.localStorage.removeItem('kalasetu-demo-user')
+    window.localStorage.removeItem('kalasetu-user')
+    navigate('/')
+  }
   const proposeSwap = (request) => setOutgoingRequests((current) => [request, ...current])
 
   const [activeCategory, setActiveCategory] = useState('All skills')
@@ -471,7 +451,7 @@ function App() {
       <div className="hobby-symbol-field" aria-hidden="true">{[['♫','7%','12%','0s'],['✿','88%','9%','-3s'],['⌘','93%','27%','-8s'],['✎','4%','34%','-5s'],['⚽','96%','47%','-11s'],['◎','8%','58%','-2s'],['♟','91%','68%','-9s'],['✦','3%','78%','-6s'],['♧','84%','88%','-1s']].map(([symbol,left,top,delay],index)=><span key={`${symbol}-${index}`} className={`hobby-symbol hobby-symbol-${index%3}`} style={{left,top,animationDelay:delay}}>{symbol}</span>)}</div>
       <FluidCursor />
       <div className="scroll-guide" aria-label="Page scroll position"><output className="scroll-guide-percent" aria-live="off">{String(scrollProgress).padStart(2,'0')}<span>%</span></output><div className="scroll-guide-track" role="scrollbar" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100} aria-valuenow={scrollProgress} aria-controls="page-content" aria-label="Page scroll position" tabIndex={0} onPointerDown={(event)=>{scrollDragRef.current=true;event.currentTarget.setPointerCapture(event.pointerId);scrollTrackRatio(event)}} onPointerMove={(event)=>{if(scrollDragRef.current)scrollTrackRatio(event)}} onPointerUp={()=>{scrollDragRef.current=false}} onPointerCancel={()=>{scrollDragRef.current=false}} onKeyDown={handleScrollTrackKeyDown}><span className="scroll-guide-thumb" style={{top:`calc(${scrollProgress}% - ${scrollProgress*.18}px)`}} /></div></div>
-      <AppNav user={activeUser} demoMode={demoMode} onToggleDemo={toggleDemo} navigate={navigate} />
+      <AppNav user={activeUser} demoMode={demoMode} onToggleDemo={toggleDemo} onLogout={logout} navigate={navigate} />
       {page}
       <footer className="footer page-width routed-footer"><a className="brand" href="/" onClick={(event)=>{event.preventDefault();navigate('/')}}><BrandMark /><span>KalaSetu</span></a><span>A little skill from you. A new world for someone else.</span><span className="footer-link">Your campus, your community <span>✳</span></span></footer>
     </main>
@@ -509,7 +489,7 @@ function App() {
           <span className="scroll-guide-thumb" style={{ top: `calc(${scrollProgress}% - ${scrollProgress * 0.18}px)` }} />
         </div>
       </div>}
-      <AppNav user={activeUser} demoMode={demoMode} onToggleDemo={toggleDemo} navigate={navigate} />
+      <AppNav user={activeUser} demoMode={demoMode} onToggleDemo={toggleDemo} onLogout={logout} navigate={navigate} />
 
       {savedProfile && (
         <motion.div className="profile-save-notice page-width" role="status" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
@@ -710,12 +690,12 @@ function App() {
                 <label className="profile-field">I can teach
                   <input type="text" placeholder="e.g. Guitar" value={profileDraft.teaches} onChange={updateProfile('teaches')} required />
                 </label>
-                <GlassSelect fieldId="teach-level" label="My level" value={profileDraft.teachLevel} options={levelOptions} onChange={(teachLevel) => setProfileDraft((current) => ({ ...current, teachLevel }))} />
+                <DropdownSelect fieldId="teach-level" label="My level" value={profileDraft.teachLevel} options={levelOptions} onChange={(teachLevel) => setProfileDraft((current) => ({ ...current, teachLevel }))} />
                 <label className="profile-field">I want to learn
                   <input type="text" placeholder="e.g. Dancing" value={profileDraft.wantsToLearn} onChange={updateProfile('wantsToLearn')} required />
                 </label>
-                <GlassSelect fieldId="learn-level" label="My level" value={profileDraft.learnLevel} options={levelOptions} onChange={(learnLevel) => setProfileDraft((current) => ({ ...current, learnLevel }))} />
-                <GlassSelect fieldId="availability" label="When are you usually free?" value={profileDraft.availability} placeholder="Select your availability" options={availabilityOptions} error={availabilityError} onChange={(availability) => { setProfileDraft((current) => ({ ...current, availability })); setAvailabilityError('') }} />
+                <DropdownSelect fieldId="learn-level" label="My level" value={profileDraft.learnLevel} options={levelOptions} onChange={(learnLevel) => setProfileDraft((current) => ({ ...current, learnLevel }))} />
+                <DropdownSelect fieldId="availability" label="When are you usually free?" value={profileDraft.availability} placeholder="Select your availability" options={availabilityOptions} error={availabilityError} onChange={(availability) => { setProfileDraft((current) => ({ ...current, availability })); setAvailabilityError('') }} />
                 <p className="profile-demo-note">UI preview only: no account is created. The password is cleared and not sent or saved.</p>
                 <button className="button profile-submit profile-field-wide" type="submit">Save my skill profile <span>↗</span></button>
               </form>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import DropdownSelect from '../components/DropdownSelect.jsx'
 import { skillCategories, skillLevels } from '../data/mockCampusData.js'
 import { XP_PROFILE_SETUP_BONUS } from '../utils/xpSystem.js'
 
@@ -20,14 +21,14 @@ function getPasswordStrength(value) {
   return { label: 'Medium', level: 'medium', score: 2 }
 }
 
-function SkillEditor({ title, hint, skills, setSkills }) {
+function SkillEditor({ title, hint, skills, setSkills, showErrors }) {
   const update = (index, key, value) => setSkills((current) => current.map((skill, itemIndex) => itemIndex === index ? { ...skill, [key]: value } : skill))
   return <section className="onboarding-skill-card">
     <div className="onboarding-card-heading"><span className="section-kicker">{title}</span><small>{hint}</small></div>
     {skills.map((skill, index) => <div className="onboarding-skill-row" key={index}>
-      <label className="profile-field">Skill name<input value={skill.name} onChange={(event) => update(index, 'name', event.target.value)} placeholder={title === 'CAN TEACH' ? 'e.g. Acoustic guitar' : 'e.g. Contemporary dance'} maxLength={48} required /></label>
-      <label className="profile-field">Category<select value={skill.category} onChange={(event) => update(index, 'category', event.target.value)}>{skillCategories.map((category) => <option key={category.name}>{category.name}</option>)}</select></label>
-      <label className="profile-field">Your level<select value={skill.level} onChange={(event) => update(index, 'level', event.target.value)}>{skillLevels.map((level) => <option key={level}>{level}</option>)}</select></label>
+      <label className="profile-field">Skill name<input value={skill.name} onChange={(event) => update(index, 'name', event.target.value)} placeholder={title === 'CAN TEACH' ? 'e.g. Acoustic guitar' : 'e.g. Contemporary dance'} maxLength={48} aria-invalid={Boolean(showErrors && !skill.name.trim())} aria-describedby={showErrors && !skill.name.trim() ? `${title}-${index}-skill-error` : undefined} />{showErrors && !skill.name.trim() && <small className="profile-field-error" id={`${title}-${index}-skill-error`} role="alert">Add a skill name to continue.</small>}</label>
+      <DropdownSelect fieldId={`${title === 'CAN TEACH' ? 'teach' : 'learn'}-category-${index}`} label="Category" value={skill.category} options={skillCategories} onChange={(value) => update(index, 'category', value)} />
+      <DropdownSelect fieldId={`${title === 'CAN TEACH' ? 'teach' : 'learn'}-level-${index}`} label="Your level" value={skill.level} options={skillLevels} onChange={(value) => update(index, 'level', value)} />
       {skills.length > 1 && <button className="skill-row-remove" type="button" onClick={() => setSkills((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove skill ${index + 1}`}>×</button>}
     </div>)}
     {skills.length < 3 && <button className="subtle-action" type="button" onClick={() => setSkills((current) => [...current, emptySkill()])}>＋ Add another skill <small>({skills.length}/3)</small></button>}
@@ -44,6 +45,7 @@ export default function AuthPage({ demoMode, currentUser, onDemoLogin, onCreateA
   const [teachSkills, setTeachSkills] = useState([emptySkill()])
   const [learnSkills, setLearnSkills] = useState([emptySkill()])
   const [message, setMessage] = useState('')
+  const [showSkillErrors, setShowSkillErrors] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const passwordStrength = mode === 'signup' && step === 'account' ? getPasswordStrength(password) : null
   const verifiedCampusEmail = /^[^\s@]+@rnsit\.ac\.in$/i.test(email.trim())
@@ -73,9 +75,11 @@ export default function AuthPage({ demoMode, currentUser, onDemoLogin, onCreateA
   const submitProfile = (event) => {
     event.preventDefault()
     if (teachSkills.some((skill) => !skill.name.trim()) || learnSkills.some((skill) => !skill.name.trim())) {
-      setMessage('Add at least one skill you can teach and one you want to learn.')
+      setShowSkillErrors(true)
+      setMessage('')
       return
     }
+    setShowSkillErrors(false)
     const hasTeachSkill = teachSkills.some((skill) => skill.name.trim())
     const hasLearnSkill = learnSkills.some((skill) => skill.name.trim())
     const setupXp = hasTeachSkill && hasLearnSkill ? XP_PROFILE_SETUP_BONUS : 0
@@ -130,10 +134,10 @@ export default function AuthPage({ demoMode, currentUser, onDemoLogin, onCreateA
         </form>
       </> : <>
         <div className="auth-step-line"><span className="is-complete">01 <small>Campus account</small></span><i /><span className="is-current">02 <small>Skill profile</small></span></div>
-        <form className="onboarding-form" onSubmit={submitProfile}>
+        <form className="onboarding-form" noValidate onSubmit={submitProfile}>
           <div className="onboarding-grid">
-            <SkillEditor title="CAN TEACH" hint="Share skills you feel ready to pass on." skills={teachSkills} setSkills={setTeachSkills} />
-            <SkillEditor title="WANT TO LEARN" hint="Pick something you are curious about." skills={learnSkills} setSkills={setLearnSkills} />
+            <SkillEditor title="CAN TEACH" hint="Share skills you feel ready to pass on." skills={teachSkills} setSkills={setTeachSkills} showErrors={showSkillErrors} />
+            <SkillEditor title="WANT TO LEARN" hint="Pick something you are curious about." skills={learnSkills} setSkills={setLearnSkills} showErrors={showSkillErrors} />
           </div>
           <p className="demo-info">Setting up at least one skill to teach and one to learn earns a one-time +15 XP profile bonus. Recognition Credits are separate peer feedback points.</p>
           {message && <p className="profile-form-message" role="alert">{message}</p>}

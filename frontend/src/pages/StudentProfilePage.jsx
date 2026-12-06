@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import SkillLevel from '../components/SkillLevel.jsx'
+import DropdownSelect from '../components/DropdownSelect.jsx'
 import { getStudentById, getUnlockedBadges, meetupSpots } from '../data/mockCampusData.js'
 import { getRankInfo } from '../utils/xpSystem.js'
 
@@ -42,8 +43,8 @@ export default function StudentProfilePage({ studentId, user, navigate, onPropos
     {modalOpen && <div className="ks-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false) }}><form className="ks-modal propose-modal" onSubmit={submitProposal}>
       <div className="ks-modal-heading"><span className="section-kicker">START A SKILL SWAP</span><button type="button" className="profile-close" onClick={() => setModalOpen(false)} aria-label="Close proposal">×</button></div>
       <h2>Say hello to {student.name}.</h2><p className="profile-dialog-copy">Suggest what you can offer and choose a first meetup plan.</p>
-      <label className="profile-field">Which skill can you offer?<select value={offering} onChange={(event) => setOffering(event.target.value)} required>{(user?.canTeach || []).map((skill) => <option key={skill.name} value={skill.name}>{skill.name}</option>)}</select></label>
-      <label className="profile-field">RNSIT meetup spot<select value={spot} onChange={(event) => setSpot(event.target.value)}>{meetupSpots.map((place) => <option key={place}>{place}</option>)}</select></label>
+      <DropdownSelect fieldId="proposal-offering" label="Which skill can you offer?" value={offering} options={(user?.canTeach || []).map((skill) => skill.name)} onChange={setOffering} />
+      <DropdownSelect fieldId="proposal-spot" label="RNSIT meetup spot" value={spot} options={meetupSpots} onChange={setSpot} />
       <label className="profile-field">Preferred day and time<input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} required /></label>
       <label className="profile-field">Short intro note<textarea value={intro} onChange={(event) => setIntro(event.target.value)} placeholder="Hi! I’d love to learn together…" maxLength={220} required /></label>
       {!user?.canTeach?.length && <p className="profile-form-message">Add a skill you can teach to your profile before proposing a swap.</p>}
