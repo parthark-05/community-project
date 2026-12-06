@@ -1,4 +1,4 @@
-import { Map, MapMarker, MapRoute, MarkerContent, MarkerTooltip } from './ui/map.tsx'
+import { Map, MapControls, MapMarker, MapRoute, MarkerContent, MarkerTooltip } from './ui/map.tsx'
 
 const campus = { longitude: 77.51838, latitude: 12.90179 }
 
@@ -22,7 +22,8 @@ export default function CampusExchangeMap({ match }) {
       </div>
       <div className="campus-map-frame">
         <Map className="campus-map-canvas" center={center} zoom={13.2} theme="dark" scrollZoom={false} attributionControl={{ compact: false }}>
-          <MapRoute coordinates={route} color="#B99AFF" width={4} opacity={0.95} interactive={false} />
+          <MapControls position="top-right" showZoom className="campus-map-zoom-controls" />
+          <MapRoute coordinates={route} color="#0D9488" width={4} opacity={0.95} interactive={false} />
           <MapMarker longitude={campus.longitude} latitude={campus.latitude}>
             <MarkerContent><span className="campus-map-marker campus-map-marker-campus">R</span></MarkerContent>
             <MarkerTooltip className="campus-map-tooltip">RNSIT campus</MarkerTooltip>

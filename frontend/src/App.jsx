@@ -3,22 +3,18 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import FluidCursor from './components/FluidCursor.jsx'
+import AppNav from './components/AppNav.jsx'
+import SkillLevel from './components/SkillLevel.jsx'
+import AuthPage from './pages/AuthPage.jsx'
+import ExplorePage from './pages/ExplorePage.jsx'
+import DashboardPage from './pages/DashboardPage.jsx'
+import StudentProfilePage from './pages/StudentProfilePage.jsx'
+import { demoStudent, featuredMatches, initialOpenRequests, initialSwapRequests, skillCategories } from './data/mockCampusData.js'
 
 const CampusExchangeMap = lazy(() => import('./components/CampusExchangeMap.jsx'))
 
-const categories = [
-  { icon: '♫', name: 'Music', detail: 'Guitar, vocals, piano' },
-  { icon: '✦', name: 'Art & craft', detail: 'Sketching, pottery, design' },
-  { icon: '⌘', name: 'Technology', detail: 'Coding, editing, tools' },
-  { icon: '↗', name: 'Wellness', detail: 'Dance, fitness, yoga' },
-]
-
-const exampleMatches = [
-  { name: 'Mira', initial: 'M', teaches: 'Watercolour painting', wants: 'Guitar basics', category: 'Art & craft', level: 'Intermediate', distance: '1.2 km', availability: 'Weekends', avatar: 'avatar-lilac' },
-  { name: 'Aarav', initial: 'A', teaches: 'Acoustic guitar', wants: 'Digital illustration', category: 'Music', level: 'Advanced', distance: '0.8 km', availability: 'Evenings', avatar: 'avatar-peach' },
-  { name: 'Ishita', initial: 'I', teaches: 'Contemporary dance', wants: 'Portrait sketching', category: 'Wellness', level: 'Intermediate', distance: '2.4 km', availability: 'After class', avatar: 'avatar-green' },
-  { name: 'Kabir', initial: 'K', teaches: 'Python basics', wants: 'Vocal practice', category: 'Technology', level: 'Beginner', distance: '3.1 km', availability: 'Flexible', avatar: 'avatar-purple' },
-]
+const categories = skillCategories
+const exampleMatches = featuredMatches
 
 function BrandMark() {
   return (
@@ -95,7 +91,175 @@ function getPasswordStrength(password) {
   return { label: 'Medium', level: 'medium', score: 2 }
 }
 
+function toLocalDateInput(date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function SessionDatePicker({ value, onChange }) {
+  const [open, setOpen] = useState(false)
+  const [month, setMonth] = useState(() => {
+    const selected = value ? new Date(`${value}T12:00:00`) : new Date()
+    return new Date(selected.getFullYear(), selected.getMonth(), 1)
+  })
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const firstWeekday = new Date(month.getFullYear(), month.getMonth(), 1).getDay()
+  const calendarDays = Array.from({ length: 42 }, (_, index) => new Date(month.getFullYear(), month.getMonth(), index - firstWeekday + 1))
+  const selectedValue = value ? new Date(`${value}T12:00:00`) : null
+
+  return (
+    <div className="profile-field session-picker-field">
+      <span id="session-date-label">Date</span>
+      <button className="session-picker-trigger" type="button" aria-labelledby="session-date-label" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+        <span>{selectedValue ? selectedValue.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Choose a date'}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="3" /><path d="M7.5 3v4M16.5 3v4M4 9h16" /></svg>
+      </button>
+      {open && <div className="session-date-popover" role="dialog" aria-label="Choose session date">
+        <div className="session-calendar-heading">
+          <strong>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</strong>
+          <div><button type="button" aria-label="Previous month" onClick={() => setMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button><button type="button" aria-label="Next month" onClick={() => setMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button></div>
+        </div>
+        <div className="session-calendar-grid session-calendar-weekdays" aria-hidden="true">{['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}</div>
+        <div className="session-calendar-grid">
+          {calendarDays.map((day, index) => {
+            const dateValue = toLocalDateInput(day)
+            const isCurrentMonth = day.getMonth() === month.getMonth()
+            const isSelected = value === dateValue
+            const isToday = toLocalDateInput(day) === toLocalDateInput(today)
+            return <button key={`${dateValue}-${index}`} type="button" className={`${isCurrentMonth ? '' : 'is-outside'} ${isSelected ? 'is-selected' : ''} ${isToday ? 'is-today' : ''}`} disabled={day < today} aria-pressed={isSelected} onClick={() => { onChange(dateValue); setOpen(false) }}>{day.getDate()}</button>
+          })}
+        </div>
+        <div className="session-calendar-footer"><button type="button" onClick={() => { onChange(''); setOpen(false) }}>Clear</button><button type="button" onClick={() => { onChange(toLocalDateInput(new Date())); setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); setOpen(false) }}>Today</button></div>
+      </div>}
+    </div>
+  )
+}
+
+function SessionTimePicker({ value, onChange }) {
+  const [open, setOpen] = useState(false)
+  const [stage, setStage] = useState('hour')
+  const [hour, setHour] = useState(12)
+  const [minute, setMinute] = useState(0)
+  const [period, setPeriod] = useState('AM')
+  const currentHour = value ? Number(value.split(':')[0]) : null
+  const currentMinute = value ? Number(value.split(':')[1]) : null
+  const displayHour = currentHour === null ? '' : String(currentHour % 12 || 12).padStart(2, '0')
+  const displayMinute = currentMinute === null ? '' : String(currentMinute).padStart(2, '0')
+  const dialValues = stage === 'hour' ? Array.from({ length: 12 }, (_, index) => index + 1) : Array.from({ length: 12 }, (_, index) => index * 5)
+  const currentDialValue = stage === 'hour' ? hour : minute
+
+  const openPicker = () => {
+    const now = new Date()
+    const initialHour = currentHour ?? now.getHours()
+    setHour(initialHour % 12 || 12)
+    setMinute(currentMinute ?? now.getMinutes())
+    setPeriod(initialHour >= 12 ? 'PM' : 'AM')
+    setStage('hour')
+    setOpen((current) => !current)
+  }
+
+  const finish = () => {
+    const hour24 = (hour % 12) + (period === 'PM' ? 12 : 0)
+    onChange(`${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`)
+    setOpen(false)
+  }
+
+  return (
+    <div className="profile-field session-picker-field">
+      <span id="session-time-label">Time</span>
+      <button className="session-picker-trigger" type="button" aria-labelledby="session-time-label" aria-haspopup="dialog" aria-expanded={open} onClick={openPicker}>
+        <span>{value ? new Date(`2000-01-01T${value}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Choose a time'}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+      </button>
+      {open && <div className="session-clock-popover" role="dialog" aria-label="Choose session time">
+        <div className="session-clock-readout">
+          <div><button type="button" className={stage === 'hour' ? 'is-active' : ''} onClick={() => setStage('hour')}>{String(hour).padStart(2, '0')}</button><span>:</span><button type="button" className={stage === 'minute' ? 'is-active' : ''} onClick={() => setStage('minute')}>{String(minute).padStart(2, '0')}</button></div>
+          <div className="session-clock-period"><button type="button" className={period === 'AM' ? 'is-active' : ''} onClick={() => setPeriod('AM')}>AM</button><button type="button" className={period === 'PM' ? 'is-active' : ''} onClick={() => setPeriod('PM')}>PM</button></div>
+        </div>
+        <div className="session-clock-dial" aria-label={stage === 'hour' ? 'Select hour' : 'Select minute'} onClick={(event) => {
+          if (stage !== 'minute') return
+          const bounds = event.currentTarget.getBoundingClientRect()
+          const angle = (Math.atan2(event.clientX - (bounds.left + bounds.width / 2), -(event.clientY - (bounds.top + bounds.height / 2))) * 180 / Math.PI + 360) % 360
+          setMinute(Math.round(angle / 6) % 60)
+        }}>
+          <span className="session-clock-hand" style={{ transform: `rotate(${(currentDialValue % 12) * 30}deg)` }} />
+          <span className="session-clock-center" />
+          {dialValues.map((dialValue, index) => {
+            const angle = index * 30 * Math.PI / 180
+            const isSelected = stage === 'hour' ? dialValue === hour : dialValue === minute
+            return <button key={dialValue} type="button" className={isSelected ? 'is-selected' : ''} style={{ left: `${50 + Math.sin(angle) * 38}%`, top: `${50 - Math.cos(angle) * 38}%` }} onClick={() => {
+              if (stage === 'hour') { setHour(dialValue); setStage('minute') }
+              else setMinute(dialValue)
+            }}>{stage === 'minute' ? String(dialValue).padStart(2, '0') : dialValue}</button>
+          })}
+        </div>
+        <div className="session-clock-actions"><button type="button" onClick={() => setOpen(false)}>Cancel</button><button type="button" onClick={finish}>Done</button></div>
+      </div>}
+    </div>
+  )
+}
+
 function App() {
+  const [location, setLocation] = useState(() => `${window.location.pathname}${window.location.search}${window.location.hash}`)
+  const [demoMode, setDemoMode] = useState(() => window.localStorage.getItem('kalasetu-demo-mode') === 'true')
+  const [demoUser, setDemoUser] = useState(() => {
+    try {
+      const stored = JSON.parse(window.localStorage.getItem('kalasetu-demo-user'))
+      return stored ? { ...demoStudent, ...stored, xp: Number.isInteger(stored.xp) ? stored.xp : demoStudent.xp } : demoStudent
+    } catch { return demoStudent }
+  })
+  const [registeredUser, setRegisteredUser] = useState(() => {
+    try { return JSON.parse(window.localStorage.getItem('kalasetu-user')) || null } catch { return null }
+  })
+  const [openRequests, setOpenRequests] = useState(initialOpenRequests)
+  const [incomingRequests, setIncomingRequests] = useState(() => initialSwapRequests.filter((request) => request.direction === 'incoming'))
+  const [outgoingRequests, setOutgoingRequests] = useState([])
+  const activeUser = demoMode ? demoUser : registeredUser
+  const navigate = (path) => {
+    if (path.startsWith('/#')) {
+      const hash = path.slice(1)
+      window.history.pushState(null, '', path)
+      setLocation(path)
+      window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }), 0)
+      return
+    }
+    window.history.pushState(null, '', path)
+    setLocation(path)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  useEffect(() => {
+    const syncLocation = () => setLocation(`${window.location.pathname}${window.location.search}${window.location.hash}`)
+    window.addEventListener('popstate', syncLocation)
+    return () => window.removeEventListener('popstate', syncLocation)
+  }, [])
+  useEffect(() => {
+    const targetId = window.location.hash.slice(1)
+    if (!targetId) return undefined
+    const timer = window.setTimeout(() => document.getElementById(decodeURIComponent(targetId))?.scrollIntoView({ behavior: 'smooth' }), 80)
+    return () => window.clearTimeout(timer)
+  }, [location])
+  useEffect(() => { window.localStorage.setItem('kalasetu-demo-mode', String(demoMode)) }, [demoMode])
+  useEffect(() => { window.localStorage.setItem('kalasetu-demo-user', JSON.stringify(demoUser)) }, [demoUser])
+  useEffect(() => {
+    if (registeredUser) window.localStorage.setItem('kalasetu-user', JSON.stringify(registeredUser))
+  }, [registeredUser])
+  const toggleDemo = () => {
+    setDemoMode((enabled) => !enabled)
+    if (!demoMode) navigate('/dashboard')
+    else if (!registeredUser) navigate('/auth?mode=signin')
+  }
+  const createAccount = (profile) => {
+    setRegisteredUser(profile)
+    setDemoMode(false)
+    navigate('/dashboard')
+  }
+  const updateActiveUser = (profile) => demoMode ? setDemoUser(profile) : setRegisteredUser(profile)
+  const demoLogin = () => { setDemoMode(true); navigate('/dashboard') }
+  const proposeSwap = (request) => setOutgoingRequests((current) => [request, ...current])
+
   const [activeCategory, setActiveCategory] = useState('All skills')
   const [skillSearch, setSkillSearch] = useState('')
   const [activeModal, setActiveModal] = useState(null)
@@ -112,6 +276,7 @@ function App() {
   const [requestPrepared, setRequestPrepared] = useState(false)
   const [showProposalForm, setShowProposalForm] = useState(false)
   const [requestDraft, setRequestDraft] = useState({ date: '', time: '', place: '' })
+  const [requestDateTimeError, setRequestDateTimeError] = useState('')
   const [scrollProgress, setScrollProgress] = useState(0)
   const scrollDragRef = useRef(false)
   const passwordStrength = getPasswordStrength(profilePassword)
@@ -288,8 +453,40 @@ function App() {
     else if (increments[event.key]) { event.preventDefault(); scrollToRatio((scrollProgress + increments[event.key]) / 100) }
   }
 
+  const currentPath = location.split('?')[0].split('#')[0] || '/'
+  const studentRoute = currentPath.match(/^\/student\/([^/]+)$/)
+  if (currentPath !== '/') {
+    const page = currentPath === '/auth'
+      ? <AuthPage key={location} demoMode={demoMode} currentUser={registeredUser} onDemoLogin={demoLogin} onCreateAccount={createAccount} navigate={navigate} />
+      : currentPath === '/explore'
+        ? <ExplorePage user={activeUser} navigate={navigate} openRequests={openRequests} setOpenRequests={setOpenRequests} />
+        : currentPath === '/dashboard'
+          ? activeUser
+            ? <DashboardPage user={activeUser} onUpdateUser={updateActiveUser} incomingRequests={incomingRequests} setIncomingRequests={setIncomingRequests} outgoingRequests={outgoingRequests} setOutgoingRequests={setOutgoingRequests} />
+            : <section className="app-page page-width not-found-page"><div className="auth-card dashboard-gate"><span className="section-kicker">RNSIT STUDENT SPACE</span><h1>Sign in to open your dashboard.</h1><p>Use your campus account, or switch on Demo Mode to explore with a sample student profile.</p><button className="button" type="button" onClick={() => navigate('/auth?mode=signin')}>Continue to sign in <span>↗</span></button></div></section>
+          : studentRoute
+            ? <StudentProfilePage studentId={decodeURIComponent(studentRoute[1])} user={activeUser} navigate={navigate} onPropose={proposeSwap} />
+            : <section className="app-page page-width not-found-page"><span className="section-kicker">KALASETU</span><h1>That page isn’t here.</h1><button className="button" type="button" onClick={() => navigate('/')}>Back home <span>↗</span></button></section>
+    return <main id="page-content" className="routed-app-shell">
+      <div className="hobby-symbol-field" aria-hidden="true">{[['♫','7%','12%','0s'],['✿','88%','9%','-3s'],['⌘','93%','27%','-8s'],['✎','4%','34%','-5s'],['⚽','96%','47%','-11s'],['◎','8%','58%','-2s'],['♟','91%','68%','-9s'],['✦','3%','78%','-6s'],['♧','84%','88%','-1s']].map(([symbol,left,top,delay],index)=><span key={`${symbol}-${index}`} className={`hobby-symbol hobby-symbol-${index%3}`} style={{left,top,animationDelay:delay}}>{symbol}</span>)}</div>
+      <FluidCursor />
+      <div className="scroll-guide" aria-label="Page scroll position"><output className="scroll-guide-percent" aria-live="off">{String(scrollProgress).padStart(2,'0')}<span>%</span></output><div className="scroll-guide-track" role="scrollbar" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100} aria-valuenow={scrollProgress} aria-controls="page-content" aria-label="Page scroll position" tabIndex={0} onPointerDown={(event)=>{scrollDragRef.current=true;event.currentTarget.setPointerCapture(event.pointerId);scrollTrackRatio(event)}} onPointerMove={(event)=>{if(scrollDragRef.current)scrollTrackRatio(event)}} onPointerUp={()=>{scrollDragRef.current=false}} onPointerCancel={()=>{scrollDragRef.current=false}} onKeyDown={handleScrollTrackKeyDown}><span className="scroll-guide-thumb" style={{top:`calc(${scrollProgress}% - ${scrollProgress*.18}px)`}} /></div></div>
+      <AppNav user={activeUser} demoMode={demoMode} onToggleDemo={toggleDemo} navigate={navigate} />
+      {page}
+      <footer className="footer page-width routed-footer"><a className="brand" href="/" onClick={(event)=>{event.preventDefault();navigate('/')}}><BrandMark /><span>KalaSetu</span></a><span>A little skill from you. A new world for someone else.</span><span className="footer-link">Your campus, your community <span>✳</span></span></footer>
+    </main>
+  }
+
   return (
-    <main id="page-content">
+    <main id="page-content" className="landing-app-shell">
+      <div className="hobby-symbol-field" aria-hidden="true">
+        {[
+          ['♫', '7%', '12%', '0s'], ['✿', '88%', '9%', '-3s'], ['⌘', '93%', '27%', '-8s'],
+          ['✎', '4%', '34%', '-5s'], ['⚽', '96%', '47%', '-11s'], ['◎', '8%', '58%', '-2s'],
+          ['♟', '91%', '68%', '-9s'], ['✦', '3%', '78%', '-6s'], ['♧', '84%', '88%', '-1s'],
+          ['◌', '15%', '94%', '-10s'], ['♫', '76%', '39%', '-4s'], ['✿', '24%', '48%', '-7s'],
+        ].map(([symbol, left, top, delay], index) => <span key={`${symbol}-${index}`} className={`hobby-symbol hobby-symbol-${index % 3}`} style={{ left, top, animationDelay: delay }}>{symbol}</span>)}
+      </div>
       {!activeModal && <FluidCursor />}
       {!activeModal && <div className="scroll-guide" aria-label="Page scroll position">
         <output className="scroll-guide-percent" aria-live="off">{String(scrollProgress).padStart(2, '0')}<span>%</span></output>
@@ -312,20 +509,7 @@ function App() {
           <span className="scroll-guide-thumb" style={{ top: `calc(${scrollProgress}% - ${scrollProgress * 0.18}px)` }} />
         </div>
       </div>}
-      <header className="topbar page-width">
-          <a className="brand" href="#home" aria-label="KalaSetu home">
-          <BrandMark />
-          <span>KalaSetu</span>
-        </a>
-        <nav className="main-nav" aria-label="Main navigation">
-          <motion.a href="#discover" whileTap={{ scale: 0.94, rotateX: 9, rotateY: -4 }} style={{ transformPerspective: 650 }}>Explore skills</motion.a>
-          <motion.a href="#how-it-works" whileTap={{ scale: 0.94, rotateX: 9, rotateY: 4 }} style={{ transformPerspective: 650 }}>How it works</motion.a>
-        </nav>
-        <div className="nav-actions">
-          <button className="sign-in" type="button" onClick={() => { setSignInMessage(''); setActiveModal('signin') }}>Sign in</button>
-          <button className="button button-small" type="button" onClick={() => setActiveModal('profile')}>Join the community <span>↗</span></button>
-        </div>
-      </header>
+      <AppNav user={activeUser} demoMode={demoMode} onToggleDemo={toggleDemo} navigate={navigate} />
 
       {savedProfile && (
         <motion.div className="profile-save-notice page-width" role="status" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
@@ -336,23 +520,30 @@ function App() {
       )}
 
       <section className="hero page-width" id="home">
+        <div className="hero-stickers" aria-hidden="true">
+          <span className="hero-sticker sticker-music">♫ Acoustic guitar</span>
+          <span className="hero-sticker sticker-dance">✳ Contemporary dance</span>
+          <span className="hero-sticker sticker-art">✎ Watercolour</span>
+          <span className="hero-sticker sticker-tech">⌘ Reel editing</span>
+        </div>
         <motion.div className="hero-copy" initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: 'easeOut' }}>
           <div className="eyebrow"><span className="eyebrow-dot" /> A little closer to what you love</div>
           <h1>Learn something new.<br /><em>Teach something you love.</em></h1>
           <p className="hero-description">Find your people, exchange skills, and grow together — right here in your campus community.</p>
           <div className="hero-actions">
-            <a className="button" href="#matches">Find your next skill <span>↗</span></a>
+            <button className="button" type="button" onClick={() => navigate('/explore')}>Find your next skill <span>↗</span></button>
             <a className="text-link" href="#how-it-works">How KalaSetu works <span>↓</span></a>
           </div>
           <div className="local-note"><span className="pin">⌖</span><span><strong>Close to campus, made for community</strong><small>Skill sessions are checked in within a 5 km campus zone</small></span></div>
         </motion.div>
 
         <div className="showcase-row" aria-label="Example of a campus skill exchange">
+          <span className="showcase-bridge" aria-hidden="true" />
           <motion.article className="showcase-card showcase-left" initial={{ opacity: 0, y: 26 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.65 }} whileHover={{ y: -7 }}>
             <div className="showcase-card-head"><span className="showcase-icon">♫</span><span className="showcase-tag">CAN TEACH</span></div>
             <span className="card-kicker">A SKILL TO SHARE</span>
             <h3>Acoustic guitar</h3>
-            <div className="skill-meter"><span style={{ width: '72%' }} /></div>
+            <SkillLevel level="Intermediate" />
             <div className="showcase-foot"><span className="avatar avatar-peach">A</span><span><strong>Aarav</strong><small>Intermediate · evenings</small></span><span className="foot-arrow">↗</span></div>
           </motion.article>
 
@@ -367,7 +558,7 @@ function App() {
             <div className="showcase-card-head"><span className="showcase-icon learn-icon">✿</span><span className="showcase-tag purple-tag">WANTS TO LEARN</span></div>
             <span className="card-kicker">A NEW THING TO TRY</span>
             <h3>Watercolour art</h3>
-            <div className="skill-meter purple-meter"><span style={{ width: '48%' }} /></div>
+            <SkillLevel level="Beginner" />
             <div className="showcase-foot"><span className="avatar avatar-lilac">M</span><span><strong>Mira</strong><small>Beginner · weekends</small></span><span className="foot-arrow">↗</span></div>
           </motion.article>
         </div>
@@ -384,7 +575,6 @@ function App() {
       <section className="discover page-width" id="discover">
         <div className="section-heading">
           <div><span className="section-kicker">A WORLD OF SKILLS, RIGHT HERE</span><h2>What are you curious about?</h2></div>
-          <a className="text-link" href="#matches">See example matches <span>↗</span></a>
         </div>
         <div className="category-grid">
           {categories.map((category, index) => (
@@ -410,13 +600,13 @@ function App() {
         <motion.div className="match-grid" layout>
           <AnimatePresence mode="popLayout">
             {visibleMatches.map((match) => (
-              <motion.article className="match-card" key={match.name} layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.24 }}>
+              <motion.article className={`match-card match-${match.category.toLowerCase().replace(/[^a-z]+/g, '-')}`} key={match.name} layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.24 }}>
                 <div className="match-card-top"><span className={`avatar ${match.avatar}`}>{match.initial}</span><span className="match-distance">⌖ {match.distance}</span></div>
                 <div className="match-person"><h3>{match.name}</h3><span>{match.availability}</span></div>
-                <div className="match-skill"><span className="match-label">CAN TEACH</span><strong>{match.teaches}</strong><span className="match-level">{match.level}</span></div>
+                <div className="match-skill"><span className="match-label">CAN TEACH</span><strong>{match.teaches}</strong><span className="match-level">{match.level}</span><SkillLevel level={match.level} /></div>
                 <div className="match-skill wants"><span className="match-label">HOPES TO LEARN</span><strong>{match.wants}</strong></div>
                 <span className="match-category">{match.category}</span>
-                <button className="match-card-action" type="button" onClick={() => { setSelectedMatch(match); setRequestPrepared(false); setShowProposalForm(false); setRequestDraft({ date: '', time: '', place: '' }); setActiveModal('exchange') }}>View exchange <span>↗</span></button>
+                <button className="match-card-action" type="button" onClick={() => navigate(`/student/${match.id}`)}>View exchange <span>↗</span></button>
               </motion.article>
             ))}
           </AnimatePresence>
@@ -425,7 +615,7 @@ function App() {
       </section>
 
       <section className="how page-width" id="how-it-works">
-        <div className="how-heading"><span className="section-kicker">SIMPLE, HUMAN, LOCAL</span><h2>Learning is better<br />when it goes both ways.</h2><p>No fees to book. Just people sharing what they love, building skills and community along the way.</p><button className="button button-light" type="button" onClick={() => setActiveModal('profile')}>Get started <span>↗</span></button></div>
+        <div className="how-heading"><span className="section-kicker">SIMPLE, HUMAN, LOCAL</span><h2>Learning is better<br />when it goes both ways.</h2><p>No fees to book. Just people sharing what they love, building skills and community along the way.</p><button className="button button-light" type="button" onClick={() => navigate('/auth?mode=signup')}>Get started <span>↗</span></button></div>
         <div className="steps">
           <article className="step"><span className="step-number">01</span><div><h3>Put your skills out there</h3><p>Tell the community what you can teach and what you’re excited to learn.</p></div><span className="step-symbol">✳</span></article>
           <article className="step"><span className="step-number">02</span><div><h3>Find your kind of match</h3><p>Browse people, skill levels and availability across your campus community.</p></div><span className="step-symbol">⌕</span></article>
@@ -436,7 +626,7 @@ function App() {
       <footer className="footer page-width" id="join">
         <a className="brand" href="#home"><BrandMark /><span>KalaSetu</span></a>
         <span>A little skill from you. A new world for someone else.</span>
-        <a className="footer-link" id="sign-in" href="#home">Your campus, your community <span>✳</span></a>
+        <button className="footer-link footer-link-button" id="sign-in" type="button" onClick={() => navigate('/auth?mode=signin')}>Sign in to your campus community <span>↗</span></button>
       </footer>
 
       {createPortal(
@@ -459,11 +649,12 @@ function App() {
                 <div className="exchange-local-note"><span>⌖</span><span><strong>Within the campus community</strong><small>Session check-in is available within 5 km of RNSIT.</small></span></div>
                 <Suspense fallback={<div className="campus-map-loading">Preparing the campus map…</div>}><CampusExchangeMap match={selectedMatch} /></Suspense>
                 {!requestPrepared && !showProposalForm && <button className="button profile-submit" type="button" onClick={() => setShowProposalForm(true)}>Propose a session <span>↗</span></button>}
-                {showProposalForm && <form className="session-proposal-form" onSubmit={(event) => { event.preventDefault(); setRequestPrepared(true); setShowProposalForm(false) }}>
+                {showProposalForm && <form className="session-proposal-form" onSubmit={(event) => { event.preventDefault(); if (!requestDraft.date || !requestDraft.time) { setRequestDateTimeError('Choose both a date and time for your session.'); return } setRequestDateTimeError(''); setRequestPrepared(true); setShowProposalForm(false) }}>
                   <div><strong>Suggest a time to learn together</strong><small>Choose a time and a place you both agree on.</small></div>
                   <div className="session-proposal-fields">
-                    <label className="profile-field">Date<input type="date" min={new Date().toISOString().slice(0, 10)} value={requestDraft.date} onChange={(event) => setRequestDraft((current) => ({ ...current, date: event.target.value }))} required /></label>
-                    <label className="profile-field">Time<input type="time" value={requestDraft.time} onChange={(event) => setRequestDraft((current) => ({ ...current, time: event.target.value }))} required /></label>
+                    <SessionDatePicker value={requestDraft.date} onChange={(date) => { setRequestDraft((current) => ({ ...current, date })); setRequestDateTimeError('') }} />
+                    <SessionTimePicker value={requestDraft.time} onChange={(time) => { setRequestDraft((current) => ({ ...current, time })); setRequestDateTimeError('') }} />
+                    {requestDateTimeError && <p className="profile-form-message session-picker-error" role="alert">{requestDateTimeError}</p>}
                     <label className="profile-field profile-field-wide">Meeting place<input type="text" placeholder="e.g., RNSIT library or a nearby park" value={requestDraft.place} onChange={(event) => setRequestDraft((current) => ({ ...current, place: event.target.value }))} maxLength={80} required /></label>
                   </div>
                   <small className="session-zone-hint">Session location is agreed between you. Check-in and checkout must happen within 5 km of RNSIT.</small>
