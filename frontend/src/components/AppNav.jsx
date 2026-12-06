@@ -2,7 +2,7 @@ function BrandMark() {
   return <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M8 14.5h10.5a6.5 6.5 0 0 1 0 13H14a6 6 0 0 1 0-12h2" /><path d="M32 25.5H21.5a6.5 6.5 0 0 1 0-13H26a6 6 0 0 1 0 12h-2" /></svg></span>
 }
 
-export default function AppNav({ user, demoMode, onToggleDemo, navigate }) {
+export default function AppNav({ user, demoMode, onToggleDemo, onLogout, navigate }) {
   const go = (event, path) => {
     event.preventDefault()
     navigate(path)
@@ -19,10 +19,13 @@ export default function AppNav({ user, demoMode, onToggleDemo, navigate }) {
       <button className={`demo-mode-toggle ${demoMode ? 'is-on' : ''}`} type="button" aria-pressed={demoMode} onClick={onToggleDemo}>
         <span className="demo-toggle-dot" /> Demo Mode
       </button>
-      {user ? <button className="nav-user-label" type="button" onClick={() => navigate('/dashboard')}>{user.name}</button> : <button className="sign-in" type="button" onClick={() => navigate('/auth?mode=signin')}>Sign in</button>}
-      <button className="button button-small" type="button" onClick={() => navigate(user ? '/dashboard' : '/auth?mode=signup')}>
-        {user ? 'My dashboard' : 'Join the community'} <span>↗</span>
-      </button>
+      {user ? <>
+        <button className="nav-user-label" type="button" onClick={() => navigate('/dashboard')}>{user.name}</button>
+        <button className="nav-logout" type="button" onClick={onLogout}>Log out</button>
+      </> : <>
+        <button className="sign-in" type="button" onClick={() => navigate('/auth?mode=signin')}>Sign in</button>
+        <button className="button button-small" type="button" onClick={() => navigate('/auth?mode=signup')}>Join the community <span>↗</span></button>
+      </>}
     </div>
   </header>
 }
