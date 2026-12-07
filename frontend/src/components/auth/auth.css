@@ -1,0 +1,73 @@
+/* Extra styles for the sign-in and sign-up dialogs and the signed-in header. Everything else reuses the existing profile dialog styles. */
+
+.auth-email {
+  overflow-wrap: anywhere;
+}
+
+.auth-code-input {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.35rem;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
+.auth-error {
+  color: #FFB0A9;
+}
+
+.auth-code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 0.9rem;
+}
+
+.auth-code-actions .signin-signup-link:disabled,
+.signin-signup-prompt .signin-signup-link:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.profile-submit:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+/* Signed-in header */
+.account-chip {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.auth-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  padding: 0.6rem 1rem;
+  border-radius: 12px;
+  background: rgba(240, 139, 134, 0.14);
+  color: #FFB0A9;
+  font-size: 0.9rem;
+}
+
+.auth-notice button {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .account-chip {
+    display: none;
+  }
+}

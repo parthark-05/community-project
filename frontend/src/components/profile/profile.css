@@ -1,0 +1,48 @@
+/* Profile form additions. The dialog, fields and select menus reuse the existing styles. */
+.profile-field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #E8DCC433;
+  border-radius: 11px;
+  outline: none;
+  resize: vertical;
+  color: #E8DCC4;
+  background: #0F261A;
+  font: 500 12px 'DM Sans', sans-serif;
+  color-scheme: dark;
+}
+.profile-field textarea:focus { border-color: #8B5CF6; box-shadow: 0 0 0 3px #8B5CF633; }
+.profile-field textarea[aria-invalid="true"] { border-color: #F08B86; }
+.profile-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.profile-skills, .profile-availability { min-width: 0; margin: 0; padding: 0; border: 0; }
+.profile-skills legend, .profile-availability legend { padding: 0; margin-bottom: 4px; color: #E8DCC4; font: 700 11px 'DM Sans', sans-serif; }
+.profile-skill-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px 36px; gap: 8px; align-items: start; }
+.profile-skill-row .glass-select-field > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.profile-skill-error { grid-column: 1 / -1; }
+.profile-skill-remove, .profile-skill-add {
+  border: 1px solid #E8DCC433;
+  color: #E8DCC4;
+  background: transparent;
+  font: 700 12px 'DM Sans', sans-serif;
+  cursor: pointer;
+}
+.profile-skill-remove { width: 36px; height: 44px; border-radius: 11px; font-size: 18px; line-height: 1; }
+.profile-skill-remove:disabled { opacity: .35; cursor: not-allowed; }
+.profile-skill-add { justify-self: start; padding: 8px 12px; border-radius: 999px; }
+.profile-skill-add:hover, .profile-skill-remove:not(:disabled):hover { border-color: #8B5CF699; }
+
+.profile-chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.profile-chip { padding: 9px 13px; border: 1px solid #E8DCC433; border-radius: 999px; color: #E8DCC4; background: transparent; font: 600 11px 'DM Sans', sans-serif; cursor: pointer; }
+.profile-chip.is-selected { border-color: #8B5CF6; background: #8B5CF633; }
+
+.profile-actions { display: flex; align-items: center; gap: 14px; }
+.profile-actions .profile-submit { flex: 1; }
+.profile-submit:disabled { cursor: progress; opacity: .7; }
+.profile-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
+
+@media (max-width: 560px) {
+  .profile-skill-row { grid-template-columns: minmax(0, 1fr) 36px; }
+  .profile-skill-row .glass-select-field { grid-column: 1; grid-row: 2; }
+  .profile-skill-remove { grid-row: 1; grid-column: 2; }
+}
