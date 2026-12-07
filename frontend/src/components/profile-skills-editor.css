@@ -1,0 +1,23 @@
+.profile-skill-editor { display: grid; gap: 14px; margin-top: 18px; }
+.profile-skill-editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.profile-skill-editor-group { min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--border-subtle); border-radius: 18px; background: var(--bg-surface-muted); }
+.profile-skill-editor-group legend { padding: 0 6px; color: var(--text-primary); font: 750 14px 'Manrope', sans-serif; text-transform: capitalize; }
+.profile-skill-editor-group > p { margin: 0 0 14px; color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
+.profile-skill-editor-rows { display: grid; gap: 12px; }
+.profile-skill-editor-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(125px, 1fr) minmax(110px, .8fr) 34px; gap: 8px; align-items: end; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle); }
+.profile-skill-editor-row .profile-field { min-width: 0; }
+.profile-skill-editor-row .profile-field > span:first-child, .profile-skill-editor-row .glass-select-field > span:first-child { font-size: 10px; }
+.profile-skill-editor-row .profile-field input, .profile-skill-editor-row .glass-select-trigger { min-height: 42px; padding-inline: 11px; font-size: 11px; }
+.profile-skill-editor-remove { width: 34px; height: 42px; border: 1px solid var(--border-subtle); border-radius: 12px; color: var(--text-secondary); background: var(--bg-surface); font-size: 19px; cursor: pointer; transition: .2s ease; }
+.profile-skill-editor-remove:hover:not(:disabled) { border-color: #FB7185; color: #FB7185; background: rgba(244,63,94,.12); transform: translateY(-1px); }
+.profile-skill-editor-remove:disabled { opacity: .35; cursor: not-allowed; }
+.profile-skill-editor-add { display: inline-flex; align-items: center; gap: 9px; justify-self: start; margin-top: 11px; padding: 8px 11px; border: 1px solid var(--border-subtle); border-radius: 999px; color: var(--text-primary); background: var(--bg-surface); font: 650 10px 'DM Sans',sans-serif; cursor: pointer; transition: .2s ease; }
+.profile-skill-editor-add:hover:not(:disabled) { border-color: var(--brand-primary); color: var(--brand-primary); transform: translateY(-1px); }
+.profile-skill-editor-add span { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.profile-skill-editor-add:disabled { opacity: .45; cursor: not-allowed; }
+.profile-skill-editor-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--text-secondary); font-size: 10px; }
+.profile-skill-editor-actions > div { display: flex; align-items: center; gap: 8px; }
+.profile-skill-editor-actions .subtle-action { min-height: 38px; padding-inline: 12px; }
+.profile-skill-editor-actions .button-small { min-height: 38px; }
+@media (max-width: 900px) { .profile-skill-editor-grid { grid-template-columns: 1fr; } }
+@media (max-width: 620px) { .profile-skill-editor-row { grid-template-columns: minmax(0,1fr) 34px; } .profile-skill-editor-row > .profile-field { grid-column: 1; } .profile-skill-editor-row > .glass-select-field { grid-column: 1 / -1; } .profile-skill-editor-row > .profile-skill-editor-remove { grid-column: 2; grid-row: 1; } .profile-skill-editor-actions { align-items: flex-start; flex-direction: column; } .profile-skill-editor-actions > div { width: 100%; } .profile-skill-editor-actions .button-small { flex: 1; } }

@@ -24,6 +24,7 @@ export default function ExplorePage({ user, navigate, openRequests, setOpenReque
   const [notice, setNotice] = useState('')
 
   const visibleStudents = useMemo(() => sampleStudents.filter((student) => {
+    if (student.id === user?.id) return false
     if (tab === 'mutual' && !isMutualSwap(user, student)) return false
     if (category !== 'All skills' && !student.canTeach.some((skill) => skill.category === category || skill.name === category) && !student.wantsToLearn.some((skill) => skill.category === category || skill.name === category)) return false
     if (level !== 'Any level' && !student.canTeach.some((skill) => skill.level === level)) return false

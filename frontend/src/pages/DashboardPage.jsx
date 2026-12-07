@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import SkillLevel from '../components/SkillLevel.jsx'
-import { initialSwapRequests, praiseTags, skillCategories } from '../data/mockCampusData.js'
+import ProfileSkillsEditor from '../components/ProfileSkillsEditor.jsx'
+import { initialSwapRequests, praiseTags } from '../data/mockCampusData.js'
 import { getRankInfo, XP_PER_LEARNING_SESSION, XP_TEACHING_BONUS } from '../utils/xpSystem.js'
 
 const CAMPUS = { latitude: 12.90179, longitude: 77.51838 }
@@ -16,8 +17,10 @@ function formatTimer(seconds) {
   return `${String(Math.floor(seconds / 3600)).padStart(2, '0')}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-export default function DashboardPage({ user, onUpdateUser, incomingRequests, setIncomingRequests, outgoingRequests, setOutgoingRequests }) {
-  const requests = incomingRequests
+export default function DashboardPage({ user, onUpdateUser, demoMode = false, demoRequests = [], onUpdateDemoRequest, incomingRequests, setIncomingRequests, outgoingRequests }) {
+  const requests = demoMode
+    ? demoRequests.filter((request) => request.recipientId === user.id).map((request) => ({ ...request, studentName: request.requesterName || request.studentName }))
+    : incomingRequests
   const [location, setLocation] = useState(null)
   const [locationMessage, setLocationMessage] = useState('Check your location before starting a campus session.')
   const [generatedCode, setGeneratedCode] = useState('')
@@ -31,8 +34,6 @@ export default function DashboardPage({ user, onUpdateUser, incomingRequests, se
   const [selectedPraise, setSelectedPraise] = useState([])
   const [sessionMessage, setSessionMessage] = useState('')
   const [editingSkills, setEditingSkills] = useState(false)
-  const [teachDraft, setTeachDraft] = useState(user.canTeach.map((skill) => skill.name).join(', '))
-  const [learnDraft, setLearnDraft] = useState(user.wantsToLearn.map((skill) => skill.name).join(', '))
   const credits = user.recognitionCredits ?? 15
   const xp = user.xp ?? 0
   const rankInfo = getRankInfo(xp)
@@ -96,19 +97,24 @@ export default function DashboardPage({ user, onUpdateUser, incomingRequests, se
     setSelectedPraise([])
   }
 
-  const saveSkills = (event) => {
-    event.preventDefault()
-    const toSkillObjects = (value, previous) => value.split(',').map((name) => name.trim()).filter(Boolean).slice(0, 3).map((name, index) => ({ ...(previous[index] || { category: skillCategories[0].name, level: 'Beginner' }), name }))
-    onUpdateUser({ ...user, canTeach: toSkillObjects(teachDraft, user.canTeach), wantsToLearn: toSkillObjects(learnDraft, user.wantsToLearn) })
+  const saveSkills = ({ canTeach, wantsToLearn }) => {
+    onUpdateUser({ ...user, canTeach, wantsToLearn })
     setEditingSkills(false)
   }
 
-  const updateRequest = (id, status) => setIncomingRequests((current) => current.map((request) => request.id === id ? { ...request, status } : request))
+  const updateRequest = (id, status) => {
+    if (demoMode) onUpdateDemoRequest?.(id, status)
+    else setIncomingRequests((current) => current.map((request) => request.id === id ? { ...request, status } : request))
+  }
   const pendingRequests = requests.filter((request) => request.status === 'pending')
-  const outgoing = useMemo(() => [...initialSwapRequests.filter((request) => request.direction === 'outgoing'), ...outgoingRequests], [outgoingRequests])
+  const newRequestCount = pendingRequests.filter((request) => request.isDemoNotification).length
+  const outgoing = demoMode
+    ? demoRequests.filter((request) => request.requesterId === user.id).map((request) => ({ ...request, studentName: request.recipientName || request.studentName }))
+    : [...initialSwapRequests.filter((request) => request.direction === 'outgoing'), ...outgoingRequests]
 
   return <section className="app-page page-width dashboard-page">
     <div className="page-intro dashboard-intro"><span className="section-kicker">YOUR KALASETU SPACE</span><h1>Good to see you, {user.name}.</h1><p>Keep your skills current, manage swaps, and track campus sessions.</p></div>
+    {demoMode && newRequestCount > 0 && <button className="demo-inbox-alert" type="button" onClick={() => document.getElementById('swap-requests')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span className="demo-inbox-alert-icon" aria-hidden="true">↗</span><span><strong>{newRequestCount} new request{newRequestCount === 1 ? '' : 's'} for {user.name}</strong><small>Another demo student sent a skill swap proposal.</small></span><span className="demo-inbox-alert-action">View inbox ↓</span></button>}
     <div className="dashboard-top-grid">
       <article className="dashboard-panel profile-summary-panel">
         <div className="dashboard-panel-heading"><div><span className="section-kicker">STUDENT PROFILE</span><h2>{user.name}</h2></div><span className="verified-campus-pill">{user.verified ? '✓ RNSIT verified' : '◷ Email verification pending'}</span></div>
@@ -126,15 +132,15 @@ export default function DashboardPage({ user, onUpdateUser, incomingRequests, se
           <div><span className="match-label">CAN TEACH</span>{user.canTeach.map((skill, index) => <div className="profile-skill-line" key={`${skill.name}-${index}`}><strong>{skill.name}</strong><small>{skill.category} · {skill.level}</small><SkillLevel level={skill.level} /></div>)}</div>
           <div><span className="match-label">WANT TO LEARN</span>{user.wantsToLearn.map((skill, index) => <div className="profile-skill-line" key={`${skill.name}-${index}`}><strong>{skill.name}</strong><small>{skill.category} · {skill.level}</small><SkillLevel level={skill.level} /></div>)}</div>
         </div>
-        {editingSkills ? <form className="skill-edit-form" onSubmit={saveSkills}><label className="profile-field">Can teach, comma-separated<input value={teachDraft} onChange={(event) => setTeachDraft(event.target.value)} /></label><label className="profile-field">Want to learn, comma-separated<input value={learnDraft} onChange={(event) => setLearnDraft(event.target.value)} /></label><button className="button button-small" type="submit">Save skills</button><button className="subtle-action" type="button" onClick={() => setEditingSkills(false)}>Cancel</button></form> : <button className="subtle-action" type="button" onClick={() => setEditingSkills(true)}>Edit my skills</button>}
+        {editingSkills ? <ProfileSkillsEditor canTeach={user.canTeach} wantsToLearn={user.wantsToLearn} onSave={saveSkills} onCancel={() => setEditingSkills(false)} /> : <button className="subtle-action" type="button" onClick={() => setEditingSkills(true)}>Edit my skills</button>}
       </article>
       <article className="dashboard-panel recognition-panel"><span className="section-kicker">COMMUNITY RECOGNITION</span><strong className="recognition-count">{user.completedSessions || 0}</strong><h3>Sessions completed</h3><div className="feedback-tag-row">{(user.feedbackTags || []).length ? user.feedbackTags.map((tag) => <span className="praise-tag" key={tag}>{tag}</span>) : <small>Your peer feedback tags will show here.</small>}</div><button className="text-link" type="button" onClick={() => document.getElementById('session-tracker')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Go to session tracker ↓</button></article>
     </div>
 
-    <section className="dashboard-section"><div className="section-heading"><div><span className="section-kicker">MAKE A GOOD SWAP</span><h2>Swap Requests Manager</h2></div><span className="request-count-pill">{pendingRequests.length} waiting</span></div>
+    <section className="dashboard-section" id="swap-requests"><div className="section-heading"><div><span className="section-kicker">MAKE A GOOD SWAP</span><h2>Swap Requests Manager</h2></div><span className="request-count-pill">{pendingRequests.length} waiting</span></div>
       <div className="request-manager-grid">
-        <div className="dashboard-panel request-list-panel"><h3>Incoming</h3>{requests.length ? requests.map((request) => <article className="manager-request" key={request.id}><div><strong>{request.studentName}</strong><p>Can teach <b>{request.offered}</b> · wants to learn <b>{request.requested}</b></p></div><span className={`manager-status status-${request.status}`}>{request.status}</span>{request.status === 'pending' && <div className="manager-actions"><button className="button button-small" type="button" onClick={() => updateRequest(request.id, 'accepted')}>Accept</button><button className="subtle-action" type="button" onClick={() => updateRequest(request.id, 'declined')}>Decline</button></div>}</article>) : <p className="empty-note">No incoming requests yet.</p>}</div>
-        <div className="dashboard-panel request-list-panel"><h3>Outgoing</h3>{outgoing.map((request) => <article className="manager-request" key={request.id}><div><strong>{request.studentName}</strong><p>You offer <b>{request.offered}</b> · you want <b>{request.requested}</b></p></div><span className={`manager-status status-${request.status}`}>{request.status}</span></article>)}</div>
+        <div className="dashboard-panel request-list-panel"><h3>Incoming</h3>{requests.length ? requests.map((request) => <article className="manager-request" key={request.id}><div><strong>{request.studentName}</strong><p>Can teach <b>{request.offered}</b> · wants to learn <b>{request.requested}</b></p>{request.when && <small className="manager-request-details">{request.when}{request.spot ? ` · ${request.spot}` : ''}</small>}</div><span className={`manager-status status-${request.status}`}>{request.isDemoNotification ? 'New · ' : ''}{request.status}</span>{request.status === 'pending' && <div className="manager-actions"><button className="button button-small" type="button" onClick={() => updateRequest(request.id, 'accepted')}>Accept</button><button className="subtle-action" type="button" onClick={() => updateRequest(request.id, 'declined')}>Decline</button></div>}</article>) : <p className="empty-note">No incoming requests yet.</p>}</div>
+        <div className="dashboard-panel request-list-panel"><h3>Outgoing</h3>{outgoing.length ? outgoing.map((request) => <article className="manager-request" key={request.id}><div><strong>{request.studentName}</strong><p>You offer <b>{request.offered}</b> · you want <b>{request.requested}</b></p>{request.when && <small className="manager-request-details">{request.when}{request.spot ? ` · ${request.spot}` : ''}</small>}</div><span className={`manager-status status-${request.status}`}>{request.status}</span></article>) : <p className="empty-note">No outgoing requests yet.</p>}</div>
       </div>
     </section>
 

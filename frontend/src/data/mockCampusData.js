@@ -20,7 +20,7 @@ export function getUnlockedBadges(completedSessions = 0) {
 
 export const demoStudent = {
   id: 'partha-demo',
-  name: 'Partha',
+  name: 'Partha', initial: 'P', avatar: 'avatar-peach',
   email: 'partha@rnsit.ac.in',
   verified: true,
   bio: 'Curious about dance and always happy to share guitar basics with a fellow student.',
@@ -30,9 +30,36 @@ export const demoStudent = {
   completedSessions: 3,
   xp: 140,
   feedbackTags: ['Patient Teacher', 'Great Vibe'],
+  availability: 'Weekday evenings',
+  distanceKm: 0.4,
 }
 
-export const sampleStudents = [
+export const demoAccounts = [
+  demoStudent,
+  {
+    id: 'nithika-demo', name: 'Nithika', initial: 'N', avatar: 'avatar-lilac', email: 'nithika@rnsit.ac.in', verified: true,
+    bio: 'A patient dance learner who enjoys helping friends get comfortable with creative skills.',
+    canTeach: [{ name: 'Contemporary dance', category: 'Wellness & Sports', level: 'Intermediate' }],
+    wantsToLearn: [{ name: 'Acoustic guitar', category: 'Music & Dance', level: 'Beginner' }],
+    recognitionCredits: 18, completedSessions: 5, xp: 265, feedbackTags: ['Patient Teacher', 'Great Vibe'], availability: 'Weekday evenings',
+  },
+  {
+    id: 'prarthana-demo', name: 'Prarthana', initial: 'P', avatar: 'avatar-peach', email: 'prarthana@rnsit.ac.in', verified: true,
+    bio: 'Creative at heart, always ready to share a few sketching tips and learn something new.',
+    canTeach: [{ name: 'Sketching', category: 'Art & Craft', level: 'Intermediate' }],
+    wantsToLearn: [{ name: 'Video editing', category: 'Technology & Editing', level: 'Beginner' }],
+    recognitionCredits: 15, completedSessions: 2, xp: 140, feedbackTags: ['Clear Basics'], availability: 'Weekends',
+  },
+  {
+    id: 'riya-demo', name: 'Riya', initial: 'R', avatar: 'avatar-green', email: 'riya@rnsit.ac.in', verified: true,
+    bio: 'Enjoys making things, sharing what she knows, and learning from other campus students.',
+    canTeach: [{ name: 'Web design', category: 'Technology & Editing', level: 'Advanced' }],
+    wantsToLearn: [{ name: 'Watercolour painting', category: 'Art & Craft', level: 'Beginner' }],
+    recognitionCredits: 24, completedSessions: 7, xp: 340, feedbackTags: ['Reliable', 'Clear Basics'], availability: 'Flexible',
+  },
+]
+
+const sampleStudentsBase = [
   {
     id: 'mira', name: 'Mira', initial: 'M', avatar: 'avatar-lilac', email: 'mira@rnsit.ac.in', verified: true,
     bio: 'Watercolour painter who loves helping beginners get comfortable with colour and brushwork.',
@@ -70,6 +97,15 @@ export const sampleStudents = [
   },
 ]
 
+export const sampleStudents = [
+  ...sampleStudentsBase,
+  ...demoAccounts.slice(1).map((account, index) => ({
+    ...account,
+    distanceKm: [0.6, 1.1, 1.8][index],
+    availability: account.availability || 'Flexible',
+  })),
+]
+
 export const featuredMatches = sampleStudents.slice(0, 4).map((student) => ({
   id: student.id,
   name: student.name,
@@ -102,6 +138,7 @@ export function normalizeSkill(value = '') {
 }
 
 export function getStudentById(id) {
-  if (id === demoStudent.id) return demoStudent
+  const demoAccount = demoAccounts.find((account) => account.id === id)
+  if (demoAccount) return demoAccount
   return sampleStudents.find((student) => student.id === id) || null
 }
