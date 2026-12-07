@@ -7,11 +7,13 @@ import AppNav from './components/AppNav.jsx'
 import DemoAccountPicker from './components/DemoAccountPicker.jsx'
 import DropdownSelect from './components/DropdownSelect.jsx'
 import SkillLevel from './components/SkillLevel.jsx'
-import AuthPage from './pages/AuthPage.jsx'
+import BackendAuthPage from './pages/BackendAuthPage.jsx'
 import ExplorePage from './pages/ExplorePage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import StudentProfilePage from './pages/StudentProfilePage.jsx'
 import { demoAccounts, demoStudent, featuredMatches, initialOpenRequests, initialSwapRequests, skillCategories } from './data/mockCampusData.js'
+import { useAuth } from './auth/useAuth.js'
+import { useProfile } from './profile/useProfile.js'
 
 const CampusExchangeMap = lazy(() => import('./components/CampusExchangeMap.jsx'))
 
@@ -181,6 +183,8 @@ function SessionTimePicker({ value, onChange }) {
 }
 
 function App() {
+  const auth = useAuth()
+  const profileState = useProfile()
   const [location, setLocation] = useState(() => `${window.location.pathname}${window.location.search}${window.location.hash}`)
   const [demoMode, setDemoMode] = useState(() => window.localStorage.getItem('kalasetu-demo-mode') === 'true')
   const [activeDemoId, setActiveDemoId] = useState(() => window.localStorage.getItem('kalasetu-demo-account') || demoStudent.id)
@@ -210,7 +214,29 @@ function App() {
     } catch { return seedDemoRequests() }
   })
   const demoUser = demoUsers[activeDemoId] || demoStudent
-  const activeUser = demoMode ? demoUser : registeredUser
+  const backendProfile = profileState.profile
+  const toAppSkill = (skill) => ({
+    name: skill.skillName,
+    level: skill.skillLevel,
+    category: skill.category || 'Campus skill',
+  })
+  const backendUser = auth.user ? {
+    id: auth.user.publicId,
+    name: backendProfile?.name || auth.user.collegeEmail?.split('@')[0] || 'RNSIT student',
+    email: auth.user.collegeEmail,
+    verified: Boolean(auth.user.isEmailVerified ?? true),
+    bio: backendProfile?.bio || '',
+    canTeach: (backendProfile?.skillsToTeach || []).map(toAppSkill),
+    wantsToLearn: (backendProfile?.skillsToLearn || []).map(toAppSkill),
+    availability: Array.isArray(backendProfile?.availability) ? backendProfile.availability.join(', ') : (backendProfile?.availability || 'Flexible'),
+    credits: backendProfile?.credits ?? backendProfile?.recognitionCredits ?? 0,
+    recognitionCredits: backendProfile?.recognitionCredits ?? backendProfile?.credits ?? 0,
+    completedSessions: backendProfile?.completedSessions ?? 0,
+    xp: backendProfile?.xp ?? 0,
+    rank: backendProfile?.rank || 'Curious Learner',
+    feedbackTags: backendProfile?.feedbackTags || [],
+  } : null
+  const activeUser = demoMode ? demoUser : (auth.user ? backendUser : null)
   const navigate = (path) => {
     if (path.startsWith('/#')) {
       const hash = path.slice(1)
@@ -266,7 +292,8 @@ function App() {
   }
   const updateActiveUser = (profile) => demoMode ? setDemoUsers((current) => ({ ...current, [activeDemoId]: profile })) : setRegisteredUser(profile)
   const demoLogin = () => setDemoPickerOpen(true)
-  const logout = () => {
+  const logout = async () => {
+    if (auth.user && !(await auth.signOut())) return
     setDemoMode(false)
     setRegisteredUser(null)
     window.localStorage.removeItem('kalasetu-demo-mode')
@@ -496,7 +523,7 @@ function App() {
   const studentRoute = currentPath.match(/^\/student\/([^/]+)$/)
   if (currentPath !== '/') {
     const page = currentPath === '/auth'
-      ? <AuthPage key={location} demoMode={demoMode} currentUser={registeredUser} onDemoLogin={demoLogin} onCreateAccount={createAccount} navigate={navigate} />
+      ? <BackendAuthPage key={location} navigate={navigate} />
       : currentPath === '/explore'
         ? <ExplorePage user={activeUser} navigate={navigate} openRequests={openRequests} setOpenRequests={setOpenRequests} />
         : currentPath === '/dashboard'
