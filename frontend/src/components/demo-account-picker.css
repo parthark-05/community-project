@@ -1,0 +1,21 @@
+.demo-picker-backdrop { position: fixed; z-index: 500; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(8,7,6,.76); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.demo-picker-card { width: min(760px, 100%); max-height: min(88vh, 760px); overflow: auto; padding: clamp(20px,4vw,32px); border: 1px solid var(--border-subtle); border-radius: 28px; color: var(--text-primary); background: var(--bg-surface); box-shadow: 0 24px 80px rgba(0,0,0,.48); }
+.demo-picker-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
+.demo-picker-heading h2 { margin: 9px 0 8px; color: var(--text-primary); font: 800 clamp(24px,4vw,34px)/1.08 'Manrope',sans-serif; letter-spacing: -.045em; }
+.demo-picker-heading p { max-width: 560px; margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.6; }
+.demo-account-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.demo-account-option { display: grid; grid-template-columns: 42px minmax(0,1fr) auto; align-items: center; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--border-subtle); border-radius: 18px; text-align: left; color: var(--text-primary); background: var(--bg-surface-muted); cursor: pointer; transition: .2s ease; }
+.demo-account-option:hover,.demo-account-option:focus-visible { border-color: var(--brand-primary); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,.2); outline: none; }
+.demo-account-option.is-selected { border-color: var(--brand-secondary); box-shadow: inset 0 0 0 1px rgba(20,184,166,.25); }
+.demo-account-option .avatar { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 15px; color: #fff; font-weight: 800; }
+.demo-account-copy { display: grid; min-width: 0; gap: 4px; }
+.demo-account-copy strong { overflow: hidden; color: var(--text-primary); font: 750 14px 'Manrope',sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.demo-account-copy small { overflow: hidden; color: var(--text-secondary); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.demo-account-copy > span { overflow: hidden; color: var(--text-secondary); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.demo-account-copy i { padding-inline: 4px; color: var(--brand-secondary); font-style: normal; }
+.demo-account-rank { grid-column: 2; justify-self: start; padding: 5px 8px; border: 1px solid color-mix(in srgb,var(--rank-accent) 44%,transparent); border-radius: 999px; color: var(--rank-accent); background: color-mix(in srgb,var(--rank-accent) 12%,transparent); font-size: 9px; font-weight: 750; }
+.demo-account-check { grid-column: 3; grid-row: 1 / span 2; display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid var(--border-subtle); border-radius: 50%; color: var(--text-secondary); background: var(--bg-surface); font-size: 12px; }
+.demo-account-option.is-selected .demo-account-check { border-color: var(--brand-secondary); color: #071A17; background: var(--brand-secondary); }
+.demo-picker-note { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 10px; line-height: 1.5; }
+@media (max-width: 620px) { .demo-account-grid { grid-template-columns: 1fr; }.demo-picker-backdrop { align-items: end; padding: 10px; }.demo-picker-card { max-height: 90vh; border-radius: 24px; } }
+@media (prefers-reduced-motion: reduce) { .demo-account-option { transition: none; } }

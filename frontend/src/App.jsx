@@ -4,13 +4,14 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import FluidCursor from './components/FluidCursor.jsx'
 import AppNav from './components/AppNav.jsx'
+import DemoAccountPicker from './components/DemoAccountPicker.jsx'
 import DropdownSelect from './components/DropdownSelect.jsx'
 import SkillLevel from './components/SkillLevel.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import ExplorePage from './pages/ExplorePage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import StudentProfilePage from './pages/StudentProfilePage.jsx'
-import { demoStudent, featuredMatches, initialOpenRequests, initialSwapRequests, skillCategories } from './data/mockCampusData.js'
+import { demoAccounts, demoStudent, featuredMatches, initialOpenRequests, initialSwapRequests, skillCategories } from './data/mockCampusData.js'
 
 const CampusExchangeMap = lazy(() => import('./components/CampusExchangeMap.jsx'))
 
@@ -39,6 +40,18 @@ const availabilityOptions = [
   { label: 'Weekends', icon: '✳' },
   { label: 'Flexible', icon: '↔' },
 ]
+
+const seedDemoRequests = () => initialSwapRequests.map((request) => {
+  const incoming = request.direction === 'incoming'
+  return {
+    ...request,
+    requesterId: incoming ? request.studentId : demoStudent.id,
+    recipientId: incoming ? demoStudent.id : request.studentId,
+    requesterName: incoming ? request.studentName : demoStudent.name,
+    recipientName: incoming ? demoStudent.name : request.studentName,
+    isDemoNotification: false,
+  }
+})
 
 function getPasswordStrength(password) {
   if (!password) return null
@@ -170,11 +183,19 @@ function SessionTimePicker({ value, onChange }) {
 function App() {
   const [location, setLocation] = useState(() => `${window.location.pathname}${window.location.search}${window.location.hash}`)
   const [demoMode, setDemoMode] = useState(() => window.localStorage.getItem('kalasetu-demo-mode') === 'true')
-  const [demoUser, setDemoUser] = useState(() => {
+  const [activeDemoId, setActiveDemoId] = useState(() => window.localStorage.getItem('kalasetu-demo-account') || demoStudent.id)
+  const [demoPickerOpen, setDemoPickerOpen] = useState(false)
+  const [demoUsers, setDemoUsers] = useState(() => {
     try {
-      const stored = JSON.parse(window.localStorage.getItem('kalasetu-demo-user'))
-      return stored ? { ...demoStudent, ...stored, xp: Number.isInteger(stored.xp) ? stored.xp : demoStudent.xp } : demoStudent
-    } catch { return demoStudent }
+      const storedUsers = JSON.parse(window.localStorage.getItem('kalasetu-demo-accounts')) || {}
+      const previousUser = JSON.parse(window.localStorage.getItem('kalasetu-demo-user'))
+      return Object.fromEntries(demoAccounts.map((account) => {
+        const stored = storedUsers[account.id] || (account.id === demoStudent.id ? previousUser : null) || {}
+        const profile = { ...account, ...stored }
+        profile.xp = Number.isInteger(profile.xp) ? profile.xp : account.xp
+        return [account.id, profile]
+      }))
+    } catch { return Object.fromEntries(demoAccounts.map((account) => [account.id, account])) }
   })
   const [registeredUser, setRegisteredUser] = useState(() => {
     try { return JSON.parse(window.localStorage.getItem('kalasetu-user')) || null } catch { return null }
@@ -182,6 +203,13 @@ function App() {
   const [openRequests, setOpenRequests] = useState(initialOpenRequests)
   const [incomingRequests, setIncomingRequests] = useState(() => initialSwapRequests.filter((request) => request.direction === 'incoming'))
   const [outgoingRequests, setOutgoingRequests] = useState([])
+  const [demoSwapRequests, setDemoSwapRequests] = useState(() => {
+    try {
+      const stored = JSON.parse(window.localStorage.getItem('kalasetu-demo-requests'))
+      return Array.isArray(stored) ? stored : seedDemoRequests()
+    } catch { return seedDemoRequests() }
+  })
+  const demoUser = demoUsers[activeDemoId] || demoStudent
   const activeUser = demoMode ? demoUser : registeredUser
   const navigate = (path) => {
     if (path.startsWith('/#')) {
@@ -211,34 +239,65 @@ function App() {
     else window.localStorage.removeItem('kalasetu-demo-mode')
   }, [demoMode])
   useEffect(() => {
-    if (demoMode) window.localStorage.setItem('kalasetu-demo-user', JSON.stringify(demoUser))
-  }, [demoMode, demoUser])
+    if (demoMode) window.localStorage.setItem('kalasetu-demo-requests', JSON.stringify(demoSwapRequests))
+  }, [demoMode, demoSwapRequests])
+  useEffect(() => {
+    if (!demoMode) return
+    window.localStorage.setItem('kalasetu-demo-account', activeDemoId)
+    window.localStorage.setItem('kalasetu-demo-user', JSON.stringify(demoUser))
+    window.localStorage.setItem('kalasetu-demo-accounts', JSON.stringify(demoUsers))
+  }, [demoMode, activeDemoId, demoUser, demoUsers])
   useEffect(() => {
     if (registeredUser) window.localStorage.setItem('kalasetu-user', JSON.stringify(registeredUser))
     else window.localStorage.removeItem('kalasetu-user')
   }, [registeredUser])
-  const toggleDemo = () => {
-    setDemoMode((enabled) => !enabled)
-    if (!demoMode) navigate('/dashboard')
-    else if (!registeredUser) navigate('/auth?mode=signin')
+  const toggleDemo = () => setDemoPickerOpen(true)
+  const selectDemoAccount = (accountId) => {
+    if (!demoUsers[accountId]) return
+    setActiveDemoId(accountId)
+    setDemoMode(true)
+    setDemoPickerOpen(false)
+    navigate('/dashboard')
   }
   const createAccount = (profile) => {
     setRegisteredUser(profile)
     setDemoMode(false)
     navigate('/dashboard')
   }
-  const updateActiveUser = (profile) => demoMode ? setDemoUser(profile) : setRegisteredUser(profile)
-  const demoLogin = () => { setDemoMode(true); navigate('/dashboard') }
+  const updateActiveUser = (profile) => demoMode ? setDemoUsers((current) => ({ ...current, [activeDemoId]: profile })) : setRegisteredUser(profile)
+  const demoLogin = () => setDemoPickerOpen(true)
   const logout = () => {
     setDemoMode(false)
     setRegisteredUser(null)
-    setDemoUser(demoStudent)
     window.localStorage.removeItem('kalasetu-demo-mode')
     window.localStorage.removeItem('kalasetu-demo-user')
+    window.localStorage.removeItem('kalasetu-demo-account')
+    window.localStorage.removeItem('kalasetu-demo-accounts')
+    window.localStorage.removeItem('kalasetu-demo-requests')
     window.localStorage.removeItem('kalasetu-user')
+    setActiveDemoId(demoStudent.id)
+    setDemoUsers(Object.fromEntries(demoAccounts.map((account) => [account.id, account])))
+    setDemoSwapRequests(seedDemoRequests())
     navigate('/')
   }
-  const proposeSwap = (request) => setOutgoingRequests((current) => [request, ...current])
+  const proposeSwap = (request) => {
+    if (!demoMode || !activeUser) {
+      setOutgoingRequests((current) => [request, ...current])
+      return
+    }
+    setDemoSwapRequests((current) => [{
+      ...request,
+      id: `demo-request-${Date.now()}`,
+      status: 'pending',
+      requesterId: activeUser.id,
+      recipientId: request.studentId,
+      requesterName: activeUser.name,
+      recipientName: request.studentName,
+      isDemoNotification: true,
+      createdAt: new Date().toISOString(),
+    }, ...current])
+  }
+  const updateDemoRequest = (requestId, status) => setDemoSwapRequests((current) => current.map((request) => request.id === requestId ? { ...request, status, isDemoNotification: false } : request))
 
   const [activeCategory, setActiveCategory] = useState('All skills')
   const [skillSearch, setSkillSearch] = useState('')
@@ -442,7 +501,7 @@ function App() {
         ? <ExplorePage user={activeUser} navigate={navigate} openRequests={openRequests} setOpenRequests={setOpenRequests} />
         : currentPath === '/dashboard'
           ? activeUser
-            ? <DashboardPage user={activeUser} onUpdateUser={updateActiveUser} incomingRequests={incomingRequests} setIncomingRequests={setIncomingRequests} outgoingRequests={outgoingRequests} setOutgoingRequests={setOutgoingRequests} />
+            ? <DashboardPage user={activeUser} onUpdateUser={updateActiveUser} demoMode={demoMode} demoRequests={demoSwapRequests} onUpdateDemoRequest={updateDemoRequest} incomingRequests={incomingRequests} setIncomingRequests={setIncomingRequests} outgoingRequests={outgoingRequests} setOutgoingRequests={setOutgoingRequests} />
             : <section className="app-page page-width not-found-page"><div className="auth-card dashboard-gate"><span className="section-kicker">RNSIT STUDENT SPACE</span><h1>Sign in to open your dashboard.</h1><p>Use your campus account, or switch on Demo Mode to explore with a sample student profile.</p><button className="button" type="button" onClick={() => navigate('/auth?mode=signin')}>Continue to sign in <span>↗</span></button></div></section>
           : studentRoute
             ? <StudentProfilePage studentId={decodeURIComponent(studentRoute[1])} user={activeUser} navigate={navigate} onPropose={proposeSwap} />
@@ -451,9 +510,10 @@ function App() {
       <div className="hobby-symbol-field" aria-hidden="true">{[['♫','7%','12%','0s'],['✿','88%','9%','-3s'],['⌘','93%','27%','-8s'],['✎','4%','34%','-5s'],['⚽','96%','47%','-11s'],['◎','8%','58%','-2s'],['♟','91%','68%','-9s'],['✦','3%','78%','-6s'],['♧','84%','88%','-1s']].map(([symbol,left,top,delay],index)=><span key={`${symbol}-${index}`} className={`hobby-symbol hobby-symbol-${index%3}`} style={{left,top,animationDelay:delay}}>{symbol}</span>)}</div>
       <FluidCursor />
       <div className="scroll-guide" aria-label="Page scroll position"><output className="scroll-guide-percent" aria-live="off">{String(scrollProgress).padStart(2,'0')}<span>%</span></output><div className="scroll-guide-track" role="scrollbar" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100} aria-valuenow={scrollProgress} aria-controls="page-content" aria-label="Page scroll position" tabIndex={0} onPointerDown={(event)=>{scrollDragRef.current=true;event.currentTarget.setPointerCapture(event.pointerId);scrollTrackRatio(event)}} onPointerMove={(event)=>{if(scrollDragRef.current)scrollTrackRatio(event)}} onPointerUp={()=>{scrollDragRef.current=false}} onPointerCancel={()=>{scrollDragRef.current=false}} onKeyDown={handleScrollTrackKeyDown}><span className="scroll-guide-thumb" style={{top:`calc(${scrollProgress}% - ${scrollProgress*.18}px)`}} /></div></div>
-      <AppNav user={activeUser} demoMode={demoMode} onToggleDemo={toggleDemo} onLogout={logout} navigate={navigate} />
+      <AppNav user={activeUser} demoMode={demoMode} demoPickerOpen={demoPickerOpen} onToggleDemo={toggleDemo} onLogout={logout} navigate={navigate} />
       {page}
       <footer className="footer page-width routed-footer"><a className="brand" href="/" onClick={(event)=>{event.preventDefault();navigate('/')}}><BrandMark /><span>KalaSetu</span></a><span>A little skill from you. A new world for someone else.</span><span className="footer-link">Your campus, your community <span>✳</span></span></footer>
+      <DemoAccountPicker open={demoPickerOpen} accounts={demoAccounts.map((account) => demoUsers[account.id] || account)} selectedId={activeDemoId} onSelect={selectDemoAccount} onClose={() => setDemoPickerOpen(false)} />
     </main>
   }
 
@@ -489,7 +549,7 @@ function App() {
           <span className="scroll-guide-thumb" style={{ top: `calc(${scrollProgress}% - ${scrollProgress * 0.18}px)` }} />
         </div>
       </div>}
-      <AppNav user={activeUser} demoMode={demoMode} onToggleDemo={toggleDemo} onLogout={logout} navigate={navigate} />
+      <AppNav user={activeUser} demoMode={demoMode} demoPickerOpen={demoPickerOpen} onToggleDemo={toggleDemo} onLogout={logout} navigate={navigate} />
 
       {savedProfile && (
         <motion.div className="profile-save-notice page-width" role="status" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
@@ -608,6 +668,8 @@ function App() {
         <span>A little skill from you. A new world for someone else.</span>
         <button className="footer-link footer-link-button" id="sign-in" type="button" onClick={() => navigate('/auth?mode=signin')}>Sign in to your campus community <span>↗</span></button>
       </footer>
+
+      <DemoAccountPicker open={demoPickerOpen} accounts={demoAccounts.map((account) => demoUsers[account.id] || account)} selectedId={activeDemoId} onSelect={selectDemoAccount} onClose={() => setDemoPickerOpen(false)} />
 
       {createPortal(
         <AnimatePresence>

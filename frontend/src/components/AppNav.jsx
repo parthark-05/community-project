@@ -2,7 +2,7 @@ function BrandMark() {
   return <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M8 14.5h10.5a6.5 6.5 0 0 1 0 13H14a6 6 0 0 1 0-12h2" /><path d="M32 25.5H21.5a6.5 6.5 0 0 1 0-13H26a6 6 0 0 1 0 12h-2" /></svg></span>
 }
 
-export default function AppNav({ user, demoMode, onToggleDemo, onLogout, navigate }) {
+export default function AppNav({ user, demoMode, demoPickerOpen, onToggleDemo, onLogout, navigate }) {
   const go = (event, path) => {
     event.preventDefault()
     navigate(path)
@@ -16,7 +16,7 @@ export default function AppNav({ user, demoMode, onToggleDemo, onLogout, navigat
       {user && <a href="/dashboard" aria-current={window.location.pathname === '/dashboard' ? 'page' : undefined} onClick={(event) => go(event, '/dashboard')}>Dashboard</a>}
     </nav>
     <div className="nav-actions">
-      <button className={`demo-mode-toggle ${demoMode ? 'is-on' : ''}`} type="button" aria-pressed={demoMode} onClick={onToggleDemo}>
+      <button className={`demo-mode-toggle ${demoMode ? 'is-on' : ''}`} type="button" aria-label={demoMode ? 'Choose a different demo student account' : 'Choose a demo student account'} aria-haspopup="dialog" aria-expanded={demoPickerOpen} aria-pressed={demoMode} onClick={onToggleDemo}>
         <span className="demo-toggle-dot" /> Demo Mode
       </button>
       {user ? <>
