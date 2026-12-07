@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import SkillLevel from '../components/SkillLevel.jsx'
 import DropdownSelect from '../components/DropdownSelect.jsx'
@@ -13,7 +13,7 @@ function isMutualSwap(user, student) {
 }
 
 export default function ExplorePage({ user, navigate, openRequests, setOpenRequests }) {
-  const [tab, setTab] = useState('mutual')
+  const [tab, setTab] = useState(() => user ? 'mutual' : 'all')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All skills')
   const [level, setLevel] = useState('Any level')
@@ -22,6 +22,10 @@ export default function ExplorePage({ user, navigate, openRequests, setOpenReque
   const [requestCategory, setRequestCategory] = useState(skillCategories[0].name)
   const [requestWhen, setRequestWhen] = useState('Flexible')
   const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    setTab(user ? 'mutual' : 'all')
+  }, [user?.id])
 
   const visibleStudents = useMemo(() => sampleStudents.filter((student) => {
     if (student.id === user?.id) return false

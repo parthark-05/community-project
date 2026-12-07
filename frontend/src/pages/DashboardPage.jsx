@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import SkillLevel from '../components/SkillLevel.jsx'
 import ProfileSkillsEditor from '../components/ProfileSkillsEditor.jsx'
-import { initialSwapRequests, praiseTags } from '../data/mockCampusData.js'
+import { initialSwapRequests, normalizeSkill, praiseTags } from '../data/mockCampusData.js'
 import { getRankInfo, XP_PER_LEARNING_SESSION, XP_TEACHING_BONUS } from '../utils/xpSystem.js'
 
 const CAMPUS = { latitude: 12.90179, longitude: 77.51838 }
@@ -34,7 +34,7 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, de
   const [selectedPraise, setSelectedPraise] = useState([])
   const [sessionMessage, setSessionMessage] = useState('')
   const [editingSkills, setEditingSkills] = useState(false)
-  const credits = user.recognitionCredits ?? 15
+  const credits = user.recognitionCredits ?? user.credits ?? 15
   const xp = user.xp ?? 0
   const rankInfo = getRankInfo(xp)
   const withinZone = location?.distance <= 5
@@ -84,6 +84,7 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, de
     onUpdateUser({
       ...user,
       recognitionCredits: credits - award,
+      credits: credits - award,
       completedSessions: (user.completedSessions || 0) + 1,
       xp: xp + xpEarned,
       xpHistory: [{ id: `xp-${Date.now()}`, amount: xpEarned, reason: session?.role === 'teacher' ? 'Confirmed session completed · teaching bonus' : 'Confirmed session completed · learner', createdAt: new Date().toISOString() }, ...(user.xpHistory || [])].slice(0, 20),
@@ -106,6 +107,7 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, de
     if (demoMode) onUpdateDemoRequest?.(id, status)
     else setIncomingRequests((current) => current.map((request) => request.id === id ? { ...request, status } : request))
   }
+  const isTwoWayMatch = (request) => user.wantsToLearn?.some((skill) => normalizeSkill(skill.name) === normalizeSkill(request.offered))
   const pendingRequests = requests.filter((request) => request.status === 'pending')
   const newRequestCount = pendingRequests.filter((request) => request.isDemoNotification).length
   const outgoing = demoMode
@@ -139,7 +141,7 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, de
 
     <section className="dashboard-section" id="swap-requests"><div className="section-heading"><div><span className="section-kicker">MAKE A GOOD SWAP</span><h2>Swap Requests Manager</h2></div><span className="request-count-pill">{pendingRequests.length} waiting</span></div>
       <div className="request-manager-grid">
-        <div className="dashboard-panel request-list-panel"><h3>Incoming</h3>{requests.length ? requests.map((request) => <article className="manager-request" key={request.id}><div><strong>{request.studentName}</strong><p>Can teach <b>{request.offered}</b> · wants to learn <b>{request.requested}</b></p>{request.when && <small className="manager-request-details">{request.when}{request.spot ? ` · ${request.spot}` : ''}</small>}</div><span className={`manager-status status-${request.status}`}>{request.isDemoNotification ? 'New · ' : ''}{request.status}</span>{request.status === 'pending' && <div className="manager-actions"><button className="button button-small" type="button" onClick={() => updateRequest(request.id, 'accepted')}>Accept</button><button className="subtle-action" type="button" onClick={() => updateRequest(request.id, 'declined')}>Decline</button></div>}</article>) : <p className="empty-note">No incoming requests yet.</p>}</div>
+        <div className="dashboard-panel request-list-panel"><h3>Incoming</h3>{requests.length ? requests.map((request) => <article className="manager-request" key={request.id}><div className="manager-request-person"><strong>{request.studentName}</strong>{isTwoWayMatch(request) && <span className="two-way-match-pill">2-Way Match</span>}<p>Can teach <b>{request.offered}</b> · wants to learn <b>{request.requested}</b></p>{request.when && <small className="manager-request-details">{request.when}{request.spot ? ` · ${request.spot}` : ''}</small>}</div><span className={`manager-status status-${request.status}`}>{request.isDemoNotification ? 'New · ' : ''}{request.status}</span>{request.status === 'pending' && <div className="manager-actions"><button className="button button-small" type="button" onClick={() => updateRequest(request.id, 'accepted')}>Accept</button><button className="subtle-action" type="button" onClick={() => updateRequest(request.id, 'declined')}>Decline</button></div>}</article>) : <p className="empty-note">No incoming requests yet.</p>}</div>
         <div className="dashboard-panel request-list-panel"><h3>Outgoing</h3>{outgoing.length ? outgoing.map((request) => <article className="manager-request" key={request.id}><div><strong>{request.studentName}</strong><p>You offer <b>{request.offered}</b> · you want <b>{request.requested}</b></p>{request.when && <small className="manager-request-details">{request.when}{request.spot ? ` · ${request.spot}` : ''}</small>}</div><span className={`manager-status status-${request.status}`}>{request.status}</span></article>) : <p className="empty-note">No outgoing requests yet.</p>}</div>
       </div>
     </section>
