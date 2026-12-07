@@ -31,7 +31,7 @@ function SkillEditor({ title, hint, skills, setSkills, showErrors }) {
       <DropdownSelect fieldId={`${title === 'CAN TEACH' ? 'teach' : 'learn'}-level-${index}`} label="Your level" value={skill.level} options={skillLevels} onChange={(value) => update(index, 'level', value)} />
       {skills.length > 1 && <button className="skill-row-remove" type="button" onClick={() => setSkills((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove skill ${index + 1}`}>×</button>}
     </div>)}
-    {skills.length < 3 && <button className="subtle-action" type="button" onClick={() => setSkills((current) => [...current, emptySkill()])}>＋ Add another skill <small>({skills.length}/3)</small></button>}
+    {skills.length < 3 && <button className="subtle-action" type="button" onClick={() => setSkills((current) => [...current, emptySkill()])}>＋ Add another skill{' '}<small>({skills.length}/3)</small></button>}
   </section>
 }
 
@@ -49,6 +49,14 @@ export default function AuthPage({ demoMode, currentUser, onDemoLogin, onCreateA
   const [showPassword, setShowPassword] = useState(false)
   const passwordStrength = mode === 'signup' && step === 'account' ? getPasswordStrength(password) : null
   const verifiedCampusEmail = /^[^\s@]+@rnsit\.ac\.in$/i.test(email.trim())
+
+  const changeMode = (nextMode) => {
+    setMode(nextMode)
+    setMessage('')
+    const nextUrl = new URL(window.location.href)
+    nextUrl.searchParams.set('mode', nextMode)
+    window.history.replaceState(null, '', `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`)
+  }
 
   useEffect(() => {
     const root = document.documentElement
@@ -91,9 +99,11 @@ export default function AuthPage({ demoMode, currentUser, onDemoLogin, onCreateA
       bio: 'New KalaSetu member, ready to learn and share skills around campus.',
       canTeach: teachSkills.map((skill) => ({ ...skill, name: skill.name.trim() })),
       wantsToLearn: learnSkills.map((skill) => ({ ...skill, name: skill.name.trim() })),
-      recognitionCredits: 15,
+      recognitionCredits: 10,
+      credits: 10,
       completedSessions: 0,
       xp: setupXp,
+      rank: 'Curious Learner',
       xpHistory: setupXp ? [{ id: `xp-profile-${Date.now()}`, amount: setupXp, reason: 'Profile setup bonus', createdAt: new Date().toISOString() }] : [],
       feedbackTags: [],
     })
@@ -104,8 +114,8 @@ export default function AuthPage({ demoMode, currentUser, onDemoLogin, onCreateA
     <div className={`auth-card ${passwordStrength ? `password-shake-${passwordStrength.level}` : ''}`}>
       {step === 'account' ? <>
         <div className="auth-mode-tabs" role="tablist" aria-label="Account action">
-          <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'is-active' : ''} onClick={() => { setMode('signup'); setMessage('') }}>Create account</button>
-          <button type="button" role="tab" aria-selected={mode === 'signin'} className={mode === 'signin' ? 'is-active' : ''} onClick={() => { setMode('signin'); setMessage('') }}>Sign in</button>
+          <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'is-active' : ''} onClick={() => changeMode('signup')}>Create account</button>
+          <button type="button" role="tab" aria-selected={mode === 'signin'} className={mode === 'signin' ? 'is-active' : ''} onClick={() => changeMode('signin')}>Sign in</button>
         </div>
         {mode === 'signup' && <div className="auth-step-line"><span className="is-current">01 <small>Campus account</small></span><i /><span>02 <small>Skill profile</small></span></div>}
         <form className="profile-form auth-form" noValidate onSubmit={submitAccount}>
@@ -139,7 +149,7 @@ export default function AuthPage({ demoMode, currentUser, onDemoLogin, onCreateA
             <SkillEditor title="CAN TEACH" hint="Share skills you feel ready to pass on." skills={teachSkills} setSkills={setTeachSkills} showErrors={showSkillErrors} />
             <SkillEditor title="WANT TO LEARN" hint="Pick something you are curious about." skills={learnSkills} setSkills={setLearnSkills} showErrors={showSkillErrors} />
           </div>
-          <p className="demo-info">Setting up at least one skill to teach and one to learn earns a one-time +15 XP profile bonus. Recognition Credits are separate peer feedback points.</p>
+          <p className="demo-info">Setting up at least one skill to teach and one to learn earns <strong>+15 XP</strong> and <strong>10 Welcome Credits</strong> from KalaSetu so you can thank your first instructor.</p>
           {message && <p className="profile-form-message" role="alert">{message}</p>}
           <div className="onboarding-actions"><button className="subtle-action" type="button" onClick={() => { setStep('account'); setMessage('') }}>← Back</button><button className="button" type="submit">Create my skill profile <span>↗</span></button></div>
         </form>
