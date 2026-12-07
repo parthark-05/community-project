@@ -1,0 +1,35 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node --watch --env-file=.env src/server.js",
+    "start": "node --env-file=.env src/server.js",
+    "seed:students": "node --env-file=.env src/scripts/seedStudents.js",
+    "dev:test-user": "node --env-file=.env src/scripts/devTestUser.js",
+    "seed:profiles": "node --env-file=.env src/scripts/seedSampleProfiles.js",
+    "remove:profiles": "node --env-file=.env src/scripts/seedSampleProfiles.js --remove",
+    "test": "node --test --test-concurrency=3 --test-timeout=180000 \"tests/**/*.test.js\"",
+    "test:unit": "node --test \"tests/unit/**/*.test.js\"",
+    "test:coverage": "node --test --test-concurrency=3 --test-timeout=180000 --experimental-test-coverage --test-coverage-include=\"src/**/*.js\" \"tests/**/*.test.js\"",
+    "test:cleanup": "node tests/helpers/cleanup.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "mongoose": "^9.13.2",
+    "nodemailer": "^10.6.3"
+  }
+}
