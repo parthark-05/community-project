@@ -36,6 +36,12 @@ export async function getRewardBalance() {
   return data.balance ?? { credits: 0, xp: 0 }
 }
 
+// Feedback written about you. The backend only returns it once both students have written theirs.
+export async function getReceivedFeedback() {
+  const data = await apiRequest('/feedback/received?limit=3')
+  return { summary: data.summary ?? { average: null, count: 0 }, results: data.results ?? [] }
+}
+
 export async function getSessionFeedback(requestId) {
   return apiRequest(requestPath(requestId, 'feedback'))
 }
