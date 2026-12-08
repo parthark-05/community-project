@@ -1,7 +1,7 @@
 // Pure rules. No database and no .env needed.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { validateCode, validateEmptyBody, validateFeedback, validateLocation } from '../../src/utils/attendanceValidation.js'
+import { validateEmptyBody, validateFeedback, validateLocation } from '../../src/utils/attendanceValidation.js'
 import { isCollegeEmail, normalizeEmail, parseCollegeEmail } from '../../src/utils/collegeEmail.js'
 import { validateDiscoveryQuery, validatePagingQuery } from '../../src/utils/discoveryValidation.js'
 import { distanceKm, isWithinCampus } from '../../src/utils/geo.js'
@@ -144,7 +144,7 @@ describe('session request validation', () => {
   })
 })
 
-describe('check-in, code and feedback validation', () => {
+describe('location and feedback validation', () => {
   it('accepts coordinates at the extremes', () => {
     assert.deepEqual(validateLocation({ latitude: -90, longitude: 180 }).errors, [])
   })
@@ -154,18 +154,6 @@ describe('check-in, code and feedback validation', () => {
     cases.forEach((body, i) => assert.ok(validateLocation(body).errors.length, `case ${i}`))
   })
 
-  it('ignores capitals, spaces and hyphens in a session code', () => {
-    const { data, errors } = validateCode({ sessionCode: 'abcd-23 45' })
-    assert.deepEqual(errors, [])
-    assert.ok(data.sessionCode === undefined && data.code === 'ABCD2345', 'code was not normalised')
-  })
-
-  it('refuses malformed session codes', () => {
-    for (const body of [{}, { sessionCode: 12345678 }, { sessionCode: 'ABC' }, { sessionCode: 'OOOOOOOO' }, { sessionCode: 'ABCD2345', extra: 1 }, null]) {
-      assert.ok(validateCode(body).errors.length)
-    }
-  })
-
   it('allows only an empty body for actions without input', () => {
     assert.deepEqual(validateEmptyBody(undefined), [])
     assert.deepEqual(validateEmptyBody({}), [])
@@ -173,11 +161,12 @@ describe('check-in, code and feedback validation', () => {
   })
 
   it('validates rating and comment', () => {
-    assert.deepEqual(validateFeedback({ rating: 1, comment: '  ok ' }).data, { rating: 1, comment: 'ok' })
+    assert.deepEqual(validateFeedback({ rating: 1, comment: '  ok ' }).data, { rating: 1, comment: 'ok', creditsToGive: 0 })
     assert.deepEqual(validateFeedback({ rating: 5, comment: 'x'.repeat(500) }).errors, [])
-    for (const body of [{}, { rating: 0 }, { rating: 6 }, { rating: 2.5 }, { rating: '5' }, { rating: 5, comment: 'x'.repeat(501) }, { rating: 5, comment: null }, { rating: 5, recipient: 'x' }, null]) {
+    for (const body of [{}, { rating: 0 }, { rating: 6 }, { rating: 2.5 }, { rating: '5' }, { rating: 5, comment: 'x'.repeat(501) }, { rating: 5, comment: null }, { rating: 5, recipient: 'x' }, { rating: 5, creditsToGive: -1 }, { rating: 5, creditsToGive: 11 }, { rating: 5, creditsToGive: 1.5 }, null]) {
       assert.ok(validateFeedback(body).errors.length)
     }
+    assert.deepEqual(validateFeedback({ rating: 5, creditsToGive: 10 }).data, { rating: 5, comment: '', creditsToGive: 10 })
   })
 })
 

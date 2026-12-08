@@ -76,7 +76,7 @@ export async function awardProfileSetup(userId, now, session) {
       { user: userId, pairKey: `account:${userId}`, day, kind: REWARD_KINDS.CREDIT, reason: REWARD_REASONS.PROFILE_SETUP, amount: credits, balanceAfter: balance.credits },
       { user: userId, pairKey: `account:${userId}`, day, kind: REWARD_KINDS.XP, reason: REWARD_REASONS.PROFILE_SETUP, amount: xp, balanceAfter: balance.xp },
     ],
-    { session },
+    { session, ordered: true },
   )
 
   return { credits, xp }

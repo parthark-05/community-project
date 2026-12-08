@@ -60,7 +60,7 @@ export async function submitFeedback(user, publicId, { rating, comment, creditsT
             { user: request.requester, sessionRequest: request._id, pairKey: sharedPair, day, kind: REWARD_KINDS.CREDIT, reason: REWARD_REASONS.CREDIT_GIFT_SENT, amount: creditsToGive, balanceAfter: senderBalance.credits },
             { user: request.recipient, sessionRequest: request._id, pairKey: sharedPair, day, kind: REWARD_KINDS.CREDIT, reason: REWARD_REASONS.CREDIT_GIFT_RECEIVED, amount: creditsToGive, balanceAfter: receiverBalance.credits },
           ],
-          { session },
+          { session, ordered: true },
         )
         creditTransfer = { sent: creditsToGive, received: creditsToGive }
       }
