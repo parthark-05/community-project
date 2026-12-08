@@ -48,7 +48,7 @@ export default function StudentProfilePage({ studentId, user, navigate, onPropos
       <label className="profile-field">Preferred day and time<input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} required /></label>
       <label className="profile-field">Short intro note<textarea value={intro} onChange={(event) => setIntro(event.target.value)} placeholder="Hi! I’d love to learn together…" maxLength={220} required /></label>
       {!user?.canTeach?.length && <p className="profile-form-message">Add a skill you can teach to your profile before proposing a swap.</p>}
-      <p className="demo-info">Preview only. Both students agree on the session and any check-in happens within the 5 km RNSIT zone.</p>
+      <p className="demo-info">Preview only. The recipient accepts within the 5 km RNSIT zone, then both students confirm their location at the scheduled session end.</p>
       <button className="button profile-submit" type="submit" disabled={!user?.canTeach?.length}>Send swap proposal <span>↗</span></button>
     </form></div>}
   </section>

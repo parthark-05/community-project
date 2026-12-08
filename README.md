@@ -1,30 +1,73 @@
 # KalaSetu
 
-**KalaSetu** is a campus-only peer skill-sharing and hobby-exchange web application built for **RNS Institute of Technology (RNSIT)** students. Instead of paid tutoring, students trade what they know for what they want to learn—connecting with campus peers, verifying sessions within a 5 km radius of RNSIT, and recognizing each other with community feedback credits.
+KalaSetu is a campus peer skill-sharing app for students at RNS Institute of Technology (RNSIT). Students discover campus peers, request sessions to learn a skill, and share feedback after meeting.
 
----
+## Features
 
-## Key Features
+- **Campus discovery:** Browse students and skills, view profiles, and request a session.
+- **Verified student accounts:** Passwordless sign-in using an `@rnsit.ac.in` email address.
+- **Session requests:** Send, accept, decline, or cancel a proposed campus meetup.
+- **Location-based session flow:** The student accepting a request must be within 5 km of RNSIT. At the scheduled session end, both students confirm their current location within 5 km. The server checks coordinates and discards them; it does not save them.
+- **Feedback after completion:** Once both students confirm the end location, the session completes and each student can submit a rating and optional comment. Feedback stays hidden from the other student until both submit or the seven-day feedback window closes.
+- **XP and Campus Ranks:** Confirmed sessions automatically award `+50 XP` to the requester/learner and `+75 XP` to the recipient/teacher. Rank tiers are *Curious Learner*, *Skill Swapper*, *Kala Mentor*, and *Setu Guide*. Recognition Credits are a separate peer-feedback system and are not automatically awarded for completing a session.
+- **Demo Mode:** Sample accounts are available for previewing the frontend. Demo Mode uses sample data and does not exercise the real backend location flow.
 
-- **Two-Way Skill Discovery & Matching (`/explore`):** Browse campus peers by hobby category (*Music & Dance*, *Art & Craft*, *Technology & Editing*, *Wellness & Sports*), skill level (*Beginner*, *Intermediate*, *Advanced*), or automatic **Mutual 2-Way Swaps**, plus a quick **Open Campus Requests** board.
-- **Campus Onboarding & Skill Setup (`/auth`):** RNSIT college email (`@rnsit.ac.in`) sign-in and 2-step onboarding where students list up to 3 skills they *Can Teach* and 3 skills they *Want to Learn*.
-- **Dashboard & Swap Manager (`/dashboard`):** Manage incoming and outgoing skill-exchange requests, update personal skills, and track community recognition.
-- **Live 5 km Campus Session Tracker:** Geofenced check-in/check-out flow verifying sessions within 5 km of RNSIT using a shared 4-digit session code.
-- **Recognition Credits & XP Progression (Separate Systems):**
-  - **Recognition Credits:** Peer-awarded feedback points (not money or booking fees). New accounts receive **10 Welcome Credits** from KalaSetu to thank their first instructor after learning.
-  - **XP & Campus Ranks:** Activity progress earned automatically from confirmed sessions (`+15 XP` profile setup bonus, `+50 XP` learner session, `+75 XP` teacher session) across 4 tiers: *Curious Learner*, *Skill Swapper*, *Kala Mentor*, and *Setu Guide*.
-- **Demo Mode (Invigilator / Preview Accounts):** Built-in sample RNSIT accounts (*Partha*, *Nithika*, *Prarthana*, *Riya*) to test the full end-to-end flow locally without a live backend.
+## Technology
 
----
+- Frontend: React and Vite (`frontend/`)
+- Backend: Node.js, Express, and Mongoose (`backend/`)
+- Database: MongoDB replica set (MongoDB Atlas works)
+- Theme: Warm Dark Studio
 
-## Current Frontend & Visual System
+## Run locally
 
-- **Stack:** React + Vite (`frontend/`)
-- **Visual Direction:** Warm Dark Studio palette (`#161311` deep espresso canvas, `#201C19` card surfaces, `#F5F0E8` warm off-white typography, `#F97316` terracotta primary accent, and `#14B8A6` campus teal) with color-coded hobby badges and segmented skill-level bars.
+Use two terminals from the repository root.
 
-### Run the Frontend Locally
+### Backend
+
+```bash
+cd backend
+npm install
+```
+
+Create `backend/.env` using `backend/.env.example`, set the MongoDB connection string and required secrets, then start the server:
+
+```bash
+npm run dev
+```
+
+### Frontend
 
 ```bash
 cd frontend
 npm install
 npm run dev
+```
+
+Open the local Vite address printed in the terminal. The frontend proxies `/api` requests to the backend at `http://127.0.0.1:5000`.
+
+Browser location access is required for accepting and ending real backend sessions. The browser asks for permission when the location check is used. Localhost is treated as a secure context by modern browsers.
+
+## Session flow
+
+1. A student sends a request with a proposed time, duration, and meeting place.
+2. The recipient chooses **Accept** while at RNSIT. The browser sends the current coordinates to the backend for the 5 km check.
+3. At the scheduled end time, each student confirms their location from the dashboard. Both must be within the campus radius.
+4. The backend completes the session, awards role-based XP, and makes the feedback form available to both students.
+
+There is no generated or shared session code in this flow.
+
+## Reward model
+
+XP measures activity and consistency. It is separate from Recognition Credits, which are intended for subjective peer appreciation. Session completion awards XP only. The planned first-account grant is 10 Welcome Credits, and the planned profile setup bonus is 15 XP; these grants and peer-to-peer credit transfers still need backend implementation.
+
+## Backend scripts
+
+Run these from `backend/`:
+
+```bash
+npm run test:unit
+npm run seed:students
+```
+
+See [backend/README.md](backend/README.md) for backend setup, environment variables, API details, and test commands.

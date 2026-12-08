@@ -9,6 +9,7 @@ import DropdownSelect from './components/DropdownSelect.jsx'
 import SkillLevel from './components/SkillLevel.jsx'
 import BackendAuthPage from './pages/BackendAuthPage.jsx'
 import ExplorePage from './pages/ExplorePage.jsx'
+import BackendExplorePage from './pages/BackendExplorePage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import StudentProfilePage from './pages/StudentProfilePage.jsx'
 import { demoAccounts, demoStudent, featuredMatches, initialOpenRequests, initialSwapRequests, skillCategories } from './data/mockCampusData.js'
@@ -525,10 +526,12 @@ function App() {
     const page = currentPath === '/auth'
       ? <BackendAuthPage key={location} navigate={navigate} />
       : currentPath === '/explore'
-        ? <ExplorePage user={activeUser} navigate={navigate} openRequests={openRequests} setOpenRequests={setOpenRequests} />
+        ? auth.user && !demoMode
+          ? <BackendExplorePage navigate={navigate} />
+          : <ExplorePage user={activeUser} navigate={navigate} openRequests={openRequests} setOpenRequests={setOpenRequests} />
         : currentPath === '/dashboard'
           ? activeUser
-            ? <DashboardPage user={activeUser} onUpdateUser={updateActiveUser} demoMode={demoMode} demoRequests={demoSwapRequests} onUpdateDemoRequest={updateDemoRequest} incomingRequests={incomingRequests} setIncomingRequests={setIncomingRequests} outgoingRequests={outgoingRequests} setOutgoingRequests={setOutgoingRequests} />
+            ? <DashboardPage user={activeUser} onUpdateUser={updateActiveUser} demoMode={demoMode} backendMode={Boolean(auth.user && !demoMode)} demoRequests={demoSwapRequests} onUpdateDemoRequest={updateDemoRequest} incomingRequests={incomingRequests} setIncomingRequests={setIncomingRequests} outgoingRequests={outgoingRequests} setOutgoingRequests={setOutgoingRequests} />
             : <section className="app-page page-width not-found-page"><div className="auth-card dashboard-gate"><span className="section-kicker">RNSIT STUDENT SPACE</span><h1>Sign in to open your dashboard.</h1><p>Use your campus account, or switch on Demo Mode to explore with a sample student profile.</p><button className="button" type="button" onClick={() => navigate('/auth?mode=signin')}>Continue to sign in <span>↗</span></button></div></section>
           : studentRoute
             ? <StudentProfilePage studentId={decodeURIComponent(studentRoute[1])} user={activeUser} navigate={navigate} onPropose={proposeSwap} />
@@ -601,7 +604,7 @@ function App() {
             <button className="button" type="button" onClick={() => navigate('/explore')}>Find your next skill <span>↗</span></button>
             <a className="text-link" href="#how-it-works">How KalaSetu works <span>↓</span></a>
           </div>
-          <div className="local-note"><span className="pin">⌖</span><span><strong>Close to campus, made for community</strong><small>Skill sessions are checked in within a 5 km campus zone</small></span></div>
+          <div className="local-note"><span className="pin">⌖</span><span><strong>Close to campus, made for community</strong><small>Accept and end sessions within the 5 km RNSIT campus zone</small></span></div>
         </motion.div>
 
         <div className="showcase-row" aria-label="Example of a campus skill exchange">
@@ -715,7 +718,7 @@ function App() {
                   <span className="exchange-detail-arrow" aria-hidden="true">↔</span>
                   <div><span className="match-label">THEY WANT TO LEARN</span><strong>{selectedMatch.wants}</strong><small>Share your level in your profile</small></div>
                 </div>
-                <div className="exchange-local-note"><span>⌖</span><span><strong>Within the campus community</strong><small>Session check-in is available within 5 km of RNSIT.</small></span></div>
+                <div className="exchange-local-note"><span>⌖</span><span><strong>Within the campus community</strong><small>Accept and end-location checks happen within 5 km of RNSIT.</small></span></div>
                 <Suspense fallback={<div className="campus-map-loading">Preparing the campus map…</div>}><CampusExchangeMap match={selectedMatch} /></Suspense>
                 {!requestPrepared && !showProposalForm && <button className="button profile-submit" type="button" onClick={() => setShowProposalForm(true)}>Propose a session <span>↗</span></button>}
                 {showProposalForm && <form className="session-proposal-form" onSubmit={(event) => { event.preventDefault(); if (!requestDraft.date || !requestDraft.time) { setRequestDateTimeError('Choose both a date and time for your session.'); return } setRequestDateTimeError(''); setRequestPrepared(true); setShowProposalForm(false) }}>
@@ -726,17 +729,17 @@ function App() {
                     {requestDateTimeError && <p className="profile-form-message session-picker-error" role="alert">{requestDateTimeError}</p>}
                     <label className="profile-field profile-field-wide">Meeting place<input type="text" placeholder="e.g., RNSIT library or a nearby park" value={requestDraft.place} onChange={(event) => setRequestDraft((current) => ({ ...current, place: event.target.value }))} maxLength={80} required /></label>
                   </div>
-                  <small className="session-zone-hint">Session location is agreed between you. Check-in and checkout must happen within 5 km of RNSIT.</small>
+                  <small className="session-zone-hint">Session location is agreed between you. The recipient accepts on campus, and both students confirm their location at the scheduled end.</small>
                   <div className="session-proposal-actions"><button className="button profile-submit" type="submit">Preview request <span>↗</span></button><button className="session-cancel" type="button" onClick={() => setShowProposalForm(false)}>Cancel</button></div>
                 </form>}
                 {requestPrepared && <div className="request-tracker" role="status">
                   <div className="request-tracker-heading"><span className="section-kicker">SESSION REQUEST · LOCAL PREVIEW</span><span className="request-status-pill">Awaiting response</span></div>
                   <strong className="request-tracker-title">Proposed session with {selectedMatch.name}</strong>
                   <div className="request-session-summary"><span>◷ {new Date(`${requestDraft.date}T${requestDraft.time}`).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span><span>⌖ {requestDraft.place}</span></div>
-                  <div className="request-tracker-steps"><span className="is-complete"><i>✓</i> Request prepared</span><span className="is-current"><i>02</i> Waiting for their response</span><span><i>03</i> Agree and confirm</span><span><i>04</i> Shared check-in code after acceptance</span></div>
+                  <div className="request-tracker-steps"><span className="is-complete"><i>✓</i> Request prepared</span><span className="is-current"><i>02</i> Waiting for their response</span><span><i>03</i> Recipient accepts on campus</span><span><i>04</i> Both confirm campus location at the end</span></div>
                   <button className="request-edit-button" type="button" onClick={() => { setRequestPrepared(false); setShowProposalForm(true) }}>Edit proposal</button>
                 </div>}
-                <p className="profile-demo-note">Preview only: requests, responses, and check-in codes are not connected to a service yet.</p>
+                <p className="profile-demo-note">Preview only: requests, responses, location checks, and feedback are not connected to a service here.</p>
               </> : activeModal === 'signin' ? <>
                 <span className="section-kicker">REGISTERED MEMBERS</span>
                 <h2 id="profile-dialog-title">Sign in</h2>

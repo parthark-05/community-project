@@ -3,8 +3,11 @@ import SkillLevel from '../components/SkillLevel.jsx'
 import ProfileSkillsEditor from '../components/ProfileSkillsEditor.jsx'
 import { initialSwapRequests, normalizeSkill, praiseTags } from '../data/mockCampusData.js'
 import { getRankInfo, XP_PER_LEARNING_SESSION, XP_TEACHING_BONUS } from '../utils/xpSystem.js'
+import { getSessionRequests, respondToSessionRequest } from '../services/sessionService.js'
+import BackendSessionTracker from '../components/BackendSessionTracker.jsx'
+import { getBrowserLocation } from '../utils/browserLocation.js'
 
-const CAMPUS = { latitude: 12.90179, longitude: 77.51838 }
+const CAMPUS = { latitude: 12.90111, longitude: 77.51806 }
 const distanceKm = (a, b) => {
   const radians = (value) => value * Math.PI / 180
   const dLat = radians(b.latitude - a.latitude)
@@ -17,14 +20,18 @@ function formatTimer(seconds) {
   return `${String(Math.floor(seconds / 3600)).padStart(2, '0')}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-export default function DashboardPage({ user, onUpdateUser, demoMode = false, demoRequests = [], onUpdateDemoRequest, incomingRequests, setIncomingRequests, outgoingRequests }) {
+export default function DashboardPage({ user, onUpdateUser, demoMode = false, backendMode = false, demoRequests = [], onUpdateDemoRequest, incomingRequests, setIncomingRequests, outgoingRequests }) {
+  const [backendIncoming, setBackendIncoming] = useState([])
+  const [backendOutgoing, setBackendOutgoing] = useState([])
+  const [requestsLoading, setRequestsLoading] = useState(false)
+  const [requestsError, setRequestsError] = useState('')
+  const [requestActionId, setRequestActionId] = useState('')
+  const [backendBalance, setBackendBalance] = useState({ credits: user.recognitionCredits ?? user.credits ?? 0, xp: user.xp ?? 0 })
   const requests = demoMode
     ? demoRequests.filter((request) => request.recipientId === user.id).map((request) => ({ ...request, studentName: request.requesterName || request.studentName }))
-    : incomingRequests
+    : backendMode ? backendIncoming : incomingRequests
   const [location, setLocation] = useState(null)
   const [locationMessage, setLocationMessage] = useState('Check your location before starting a campus session.')
-  const [generatedCode, setGeneratedCode] = useState('')
-  const [enteredCode, setEnteredCode] = useState('')
   const [sessionRole, setSessionRole] = useState('learner')
   const [session, setSession] = useState(null)
   const [seconds, setSeconds] = useState(0)
@@ -34,10 +41,30 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, de
   const [selectedPraise, setSelectedPraise] = useState([])
   const [sessionMessage, setSessionMessage] = useState('')
   const [editingSkills, setEditingSkills] = useState(false)
-  const credits = user.recognitionCredits ?? user.credits ?? 15
-  const xp = user.xp ?? 0
+  const credits = backendMode ? backendBalance.credits : (user.recognitionCredits ?? user.credits ?? 15)
+  const xp = backendMode ? backendBalance.xp : (user.xp ?? 0)
   const rankInfo = getRankInfo(xp)
   const withinZone = location?.distance <= 5
+
+  useEffect(() => {
+    if (!backendMode || demoMode) {
+      setRequestsLoading(false)
+      setRequestsError('')
+      return undefined
+    }
+    let active = true
+    setRequestsLoading(true)
+    setRequestsError('')
+    Promise.all([getSessionRequests('incoming'), getSessionRequests('outgoing')])
+      .then(([incoming, outgoing]) => {
+        if (!active) return
+        setBackendIncoming(incoming)
+        setBackendOutgoing(outgoing)
+      })
+      .catch((error) => { if (active) setRequestsError(error.message || 'Could not load session requests.') })
+      .finally(() => { if (active) setRequestsLoading(false) })
+    return () => { active = false }
+  }, [backendMode, demoMode, user.id])
 
   useEffect(() => {
     if (!session) return undefined
@@ -56,22 +83,23 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, de
   }
 
   const useMockLocation = () => { setLocation({ distance: 0.4, mock: true }); setLocationMessage('Demo campus location active · 0.4 km from RNSIT.') }
-  const generateCode = () => {
-    const code = String(Math.floor(1000 + Math.random() * 9000))
-    setGeneratedCode(code)
-    setEnteredCode(code)
-    setSessionMessage('Demo session code created. Both students would use this same code.')
-  }
   const startSession = () => {
     setSessionMessage('')
     if (!withinZone) { setSessionMessage('Confirm that you are inside the 5 km campus zone first.'); return }
-    if (!/^\d{4}$/.test(enteredCode) || !generatedCode || enteredCode !== generatedCode) { setSessionMessage('Enter the same 4-digit code created for this session.'); return }
-    setSession({ code: enteredCode, role: sessionRole, startedAt: Date.now() })
+    setSession({ role: sessionRole, startedAt: Date.now() })
     setSeconds(0)
   }
-  const checkOut = () => {
-    if (!withinZone) { setSessionMessage('Check-out is available after returning inside the 5 km campus zone.'); return }
-    if (enteredCode !== session.code) { setSessionMessage('Use the same 4-digit code you used to check in.'); return }
+  const checkOut = async () => {
+    setSessionMessage('Checking your location…')
+    try {
+      const currentLocation = location?.mock ? null : await getBrowserLocation()
+      const distance = location?.mock ? location.distance : distanceKm(CAMPUS, currentLocation)
+      setLocation({ distance, mock: Boolean(location?.mock) })
+      if (distance > 5) { setSessionMessage(`You are ${distance.toFixed(2)} km from RNSIT. End the session within 5 km of campus.`); return }
+    } catch (error) {
+      setSessionMessage(error.message || 'Could not check your current location.')
+      return
+    }
     setCreditsToAward(session.role === 'learner' ? Math.min(5, credits) : 0)
     setBothParticipantsConfirmed(false)
     setFeedbackOpen(true)
@@ -93,8 +121,6 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, de
     setFeedbackOpen(false)
     setSessionMessage(award ? `Session checked out. +${xpEarned} XP earned! You gave ${award} Recognition Credits as peer feedback.` : session?.role === 'teacher' ? `Session checked out. +${xpEarned} XP earned! Recognition Credits are awarded by the learner.` : `Session checked out. +${xpEarned} XP earned! Your feedback tags were saved; no Recognition Credits were given.`)
     setSession(null)
-    setGeneratedCode('')
-    setEnteredCode('')
     setSelectedPraise([])
   }
 
@@ -103,16 +129,48 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, de
     setEditingSkills(false)
   }
 
-  const updateRequest = (id, status) => {
-    if (demoMode) onUpdateDemoRequest?.(id, status)
+  const updateRequest = async (id, status) => {
+    if (demoMode) {
+      if (status === 'accepted') {
+        try {
+          const point = location?.mock ? CAMPUS : await getBrowserLocation()
+          const distance = distanceKm(CAMPUS, point)
+          setLocation({ distance, mock: Boolean(location?.mock) })
+          if (distance > 5) { setRequestsError('You need to be within 5 km of RNSIT to accept this session.'); return }
+        } catch (error) {
+          setRequestsError(error.message || 'Could not check your current location.')
+          return
+        }
+      }
+      onUpdateDemoRequest?.(id, status)
+    }
+    else if (backendMode) {
+      const action = status === 'accepted' ? 'accept' : 'decline'
+      setRequestActionId(id)
+      setRequestsError('')
+      try {
+        const point = action === 'accept' ? await getBrowserLocation() : undefined
+        await respondToSessionRequest(id, action, point)
+        const [incoming, outgoing] = await Promise.all([getSessionRequests('incoming'), getSessionRequests('outgoing')])
+        setBackendIncoming(incoming)
+        setBackendOutgoing(outgoing)
+      } catch (error) {
+        setRequestsError(error.message || 'Could not update that request.')
+      } finally {
+        setRequestActionId('')
+      }
+    }
     else setIncomingRequests((current) => current.map((request) => request.id === id ? { ...request, status } : request))
   }
   const isTwoWayMatch = (request) => user.wantsToLearn?.some((skill) => normalizeSkill(skill.name) === normalizeSkill(request.offered))
-  const pendingRequests = requests.filter((request) => request.status === 'pending')
+  const pendingRequests = requests.filter((request) => request.status?.toLowerCase() === 'pending')
   const newRequestCount = pendingRequests.filter((request) => request.isDemoNotification).length
   const outgoing = demoMode
     ? demoRequests.filter((request) => request.requesterId === user.id).map((request) => ({ ...request, studentName: request.recipientName || request.studentName }))
-    : [...initialSwapRequests.filter((request) => request.direction === 'outgoing'), ...outgoingRequests]
+    : backendMode ? backendOutgoing : [...initialSwapRequests.filter((request) => request.direction === 'outgoing'), ...outgoingRequests]
+
+  const requestName = (request) => request.studentName || request.participant?.name || 'Campus student'
+  const requestWhen = (request) => request.when || (request.date && request.startTime ? `${request.date} · ${request.startTime}` : '')
 
   return <section className="app-page page-width dashboard-page">
     <div className="page-intro dashboard-intro"><span className="section-kicker">YOUR KALASETU SPACE</span><h1>Good to see you, {user.name}.</h1><p>Keep your skills current, manage swaps, and track campus sessions.</p></div>
@@ -140,23 +198,23 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, de
     </div>
 
     <section className="dashboard-section" id="swap-requests"><div className="section-heading"><div><span className="section-kicker">MAKE A GOOD SWAP</span><h2>Swap Requests Manager</h2></div><span className="request-count-pill">{pendingRequests.length} waiting</span></div>
+      {(backendMode || demoMode) && requestsError && <p className="session-message" role="alert">{requestsError}</p>}
       <div className="request-manager-grid">
-        <div className="dashboard-panel request-list-panel"><h3>Incoming</h3>{requests.length ? requests.map((request) => <article className="manager-request" key={request.id}><div className="manager-request-person"><strong>{request.studentName}</strong>{isTwoWayMatch(request) && <span className="two-way-match-pill">2-Way Match</span>}<p>Can teach <b>{request.offered}</b> · wants to learn <b>{request.requested}</b></p>{request.when && <small className="manager-request-details">{request.when}{request.spot ? ` · ${request.spot}` : ''}</small>}</div><span className={`manager-status status-${request.status}`}>{request.isDemoNotification ? 'New · ' : ''}{request.status}</span>{request.status === 'pending' && <div className="manager-actions"><button className="button button-small" type="button" onClick={() => updateRequest(request.id, 'accepted')}>Accept</button><button className="subtle-action" type="button" onClick={() => updateRequest(request.id, 'declined')}>Decline</button></div>}</article>) : <p className="empty-note">No incoming requests yet.</p>}</div>
-        <div className="dashboard-panel request-list-panel"><h3>Outgoing</h3>{outgoing.length ? outgoing.map((request) => <article className="manager-request" key={request.id}><div><strong>{request.studentName}</strong><p>You offer <b>{request.offered}</b> · you want <b>{request.requested}</b></p>{request.when && <small className="manager-request-details">{request.when}{request.spot ? ` · ${request.spot}` : ''}</small>}</div><span className={`manager-status status-${request.status}`}>{request.status}</span></article>) : <p className="empty-note">No outgoing requests yet.</p>}</div>
+        <div className="dashboard-panel request-list-panel"><h3>Incoming</h3>{backendMode && requestsLoading ? <p className="empty-note">Loading your requests…</p> : requests.length ? requests.map((request) => { const id = request.publicId || request.id; const status = request.status?.toLowerCase() || 'pending'; return <article className="manager-request" key={id}><div className="manager-request-person"><strong>{requestName(request)}</strong>{!backendMode && isTwoWayMatch(request) && <span className="two-way-match-pill">2-Way Match</span>}<p>{backendMode ? (request.message || 'Sent you a campus session request.') : <>Can teach <b>{request.offered}</b> · wants to learn <b>{request.requested}</b></>}</p>{(requestWhen(request) || request.location || request.spot) && <small className="manager-request-details">{[requestWhen(request), request.location || request.spot].filter(Boolean).join(' · ')}</small>}</div><span className={`manager-status status-${status}`}>{request.isDemoNotification ? 'New · ' : ''}{status}</span>{status === 'pending' && <div className="manager-actions"><button className="button button-small" type="button" disabled={requestActionId === id} onClick={() => updateRequest(id, 'accepted')}>{requestActionId === id ? 'Saving…' : 'Accept'}</button><button className="subtle-action" type="button" disabled={requestActionId === id} onClick={() => updateRequest(id, 'declined')}>Decline</button></div>}</article> }) : <p className="empty-note">No incoming requests yet.</p>}</div>
+        <div className="dashboard-panel request-list-panel"><h3>Outgoing</h3>{backendMode && requestsLoading ? <p className="empty-note">Loading your requests…</p> : outgoing.length ? outgoing.map((request) => { const id = request.publicId || request.id; const status = request.status?.toLowerCase() || 'pending'; return <article className="manager-request" key={id}><div><strong>{requestName(request)}</strong><p>{backendMode ? (request.message || 'Your campus session request.') : <>You offer <b>{request.offered}</b> · you want <b>{request.requested}</b></>}</p>{(requestWhen(request) || request.location || request.spot) && <small className="manager-request-details">{[requestWhen(request), request.location || request.spot].filter(Boolean).join(' · ')}</small>}</div><span className={`manager-status status-${status}`}>{status}</span>{backendMode && status === 'pending' && <div className="manager-actions"><button className="subtle-action" type="button" disabled={requestActionId === id} onClick={() => { setRequestActionId(id); respondToSessionRequest(id, 'cancel').then(() => Promise.all([getSessionRequests('incoming'), getSessionRequests('outgoing')])).then(([incoming, nextOutgoing]) => { setBackendIncoming(incoming); setBackendOutgoing(nextOutgoing) }).catch((error) => setRequestsError(error.message || 'Could not cancel that request.')).finally(() => setRequestActionId('')) }}>Cancel request</button></div>}</article> }) : <p className="empty-note">No outgoing requests yet.</p>}</div>
       </div>
     </section>
 
-    <section className="dashboard-section" id="session-tracker"><div className="section-heading"><div><span className="section-kicker">LOCAL SESSION PREVIEW</span><h2>Live 5 km Session Tracker</h2><p className="matches-subtitle">A demo flow for campus check-in, timer, check-out, and peer feedback.</p></div><span className="zone-chip"><span /> RNSIT campus zone</span></div>
+    {backendMode ? <BackendSessionTracker onBalanceChange={setBackendBalance} /> : <section className="dashboard-section" id="session-tracker"><div className="section-heading"><div><span className="section-kicker">LOCAL SESSION PREVIEW</span><h2>Live 5 km Session Tracker</h2><p className="matches-subtitle">A demo flow for campus location checks, session timing, and peer feedback.</p></div><span className="zone-chip"><span /> RNSIT campus zone</span></div>
       <div className="dashboard-panel session-tracker-panel">
         <div className="session-tracker-step"><span className={`tracker-step-index ${location ? 'is-done' : ''}`}>01</span><div><h3>Confirm you're near campus</h3><p>{locationMessage}</p></div><div className="tracker-actions"><button className="button button-small" type="button" onClick={checkLocation}>Check my location</button><button className="subtle-action" type="button" onClick={useMockLocation}>Use demo campus location</button></div></div>
-        <div className="session-tracker-step"><span className={`tracker-step-index ${generatedCode ? 'is-done' : ''}`}>02</span><div><h3>{session ? 'Session in progress' : 'Check in with your session code'}</h3><p>{session ? 'Both students have checked in. Use the same code when you return to check out.' : 'Generate a preview code or enter the code shared for your session.'}</p></div>
-          {!session ? <div className="session-checkin-controls"><div className="session-role-picker" role="group" aria-label="Your role in this session"><button type="button" className={sessionRole === 'learner' ? 'is-active' : ''} aria-pressed={sessionRole === 'learner'} onClick={() => setSessionRole('learner')}>I’m learning <small>+50 XP</small></button><button type="button" className={sessionRole === 'teacher' ? 'is-active' : ''} aria-pressed={sessionRole === 'teacher'} onClick={() => setSessionRole('teacher')}>I’m teaching <small>+75 XP</small></button></div><div className="code-entry-row"><button className="subtle-action" type="button" onClick={generateCode}>Generate demo code</button><label className="profile-field"><span className="sr-only">Four digit session code</span><input inputMode="numeric" maxLength={4} pattern="[0-9]{4}" placeholder="4-digit code" value={enteredCode} onChange={(event) => setEnteredCode(event.target.value.replace(/\D/g, '').slice(0, 4))} /></label><button className="button button-small" type="button" onClick={startSession} disabled={!withinZone}>Check in</button></div></div> : <div className="active-session-clock"><strong>{formatTimer(seconds)}</strong><span>{session.role === 'teacher' ? 'Teaching session · +75 XP on completion' : 'Learning session · +50 XP on completion'}</span><label className="profile-field"><span className="sr-only">Re-enter session code to check out</span><input inputMode="numeric" maxLength={4} placeholder="Re-enter same code" value={enteredCode} onChange={(event) => setEnteredCode(event.target.value.replace(/\D/g, '').slice(0, 4))} /></label><button className="button button-small" type="button" onClick={checkOut}>Check out</button></div>}
+        <div className="session-tracker-step"><span className={`tracker-step-index ${session ? 'is-done' : ''}`}>02</span><div><h3>{session ? 'Session in progress' : 'Start your campus session'}</h3><p>{session ? 'When you finish, check your current location again to end the session.' : 'Confirm your location is inside the 5 km campus zone, then start the preview.'}</p></div>
+          {!session ? <div className="session-checkin-controls"><div className="session-role-picker" role="group" aria-label="Your role in this session"><button type="button" className={sessionRole === 'learner' ? 'is-active' : ''} aria-pressed={sessionRole === 'learner'} onClick={() => setSessionRole('learner')}>I’m learning <small>+50 XP</small></button><button type="button" className={sessionRole === 'teacher' ? 'is-active' : ''} aria-pressed={sessionRole === 'teacher'} onClick={() => setSessionRole('teacher')}>I’m teaching <small>+75 XP</small></button></div><button className="button button-small" type="button" onClick={startSession} disabled={!withinZone}>Start demo session</button></div> : <div className="active-session-clock"><strong>{formatTimer(seconds)}</strong><span>{session.role === 'teacher' ? 'Teaching session · +75 XP on completion' : 'Learning session · +50 XP on completion'}</span><button className="button button-small" type="button" onClick={checkOut}>End session</button></div>}
         </div>
-        {generatedCode && <p className="generated-code-note">Demo session code: <strong>{generatedCode}</strong> <span>Use this same code at check-in and check-out.</span></p>}
         {sessionMessage && <p className="session-message" role="status">{sessionMessage}</p>}
-        {!withinZone && <p className="session-location-warning">The check-in and check-out actions stay locked until the location check is inside 5 km.</p>}
+        {!withinZone && <p className="session-location-warning">Starting and ending the demo session require a current location inside 5 km of campus.</p>}
       </div>
-    </section>
+    </section>}
 
     {feedbackOpen && <div className="ks-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setFeedbackOpen(false) }}><form className="ks-modal" onSubmit={saveFeedback}>
       <div className="ks-modal-heading"><span className="section-kicker">SESSION COMPLETE</span><button type="button" className="profile-close" onClick={() => setFeedbackOpen(false)} aria-label="Close feedback">×</button></div>

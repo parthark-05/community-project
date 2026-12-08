@@ -1,8 +1,14 @@
 
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { avatarFor, collegeLine } from './DiscoverySection.jsx'
 import { createSessionRequest } from '../../services/sessionService.js'
+import DropdownSelect from '../DropdownSelect.jsx'
+import { SessionDatePicker, SessionTimePicker } from '../SessionPickers.jsx'
+
+const meetupSpots = ['RNSIT Canteen', 'College Amphitheatre', 'Library Lawn', 'RR Nagar Cafe', 'Online / Meet']
+const durationOptions = ['30 minutes', '1 hour', '1 hour 30 minutes', '2 hours', '3 hours', '4 hours']
+const durationMinutesFor = (label) => ({ '30 minutes': 30, '1 hour': 60, '1 hour 30 minutes': 90, '2 hours': 120, '3 hours': 180, '4 hours': 240 })[label]
 
 const SkillList = ({ skills = [] }) =>
   skills.map((skill) => (
@@ -15,18 +21,26 @@ const SkillList = ({ skills = [] }) =>
 export default function PersonDetail({ profile }) {
   const [date, setDate] = useState('')
   const [startTime, setStartTime] = useState('')
-  const [durationMinutes, setDurationMinutes] = useState(60)
-  const [location, setLocation] = useState('')
+  const [duration, setDuration] = useState('1 hour')
+  const [location, setLocation] = useState(meetupSpots[0])
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
-  const [successMessage, setSuccessMessage] = useState('')
+  const [requestSent, setRequestSent] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+
+  useEffect(() => {
+    setRequestSent(false)
+    setErrorMessage('')
+  }, [profile.publicId])
 
   async function handleSubmit(event) {
     event.preventDefault()
+    if (!date || !startTime || !location) {
+      setErrorMessage('Choose a preferred day, time and meetup spot to continue.')
+      return
+    }
 
     setLoading(true)
-    setSuccessMessage('')
     setErrorMessage('')
 
     try {
@@ -34,16 +48,16 @@ export default function PersonDetail({ profile }) {
         recipientPublicId: profile.publicId,
         date,
         startTime,
-        durationMinutes: Number(durationMinutes),
+        durationMinutes: durationMinutesFor(duration),
         location: location.trim(),
         message: message.trim(),
       })
 
-      setSuccessMessage('Your session request was sent successfully!')
+      setRequestSent(true)
       setDate('')
       setStartTime('')
-      setDurationMinutes(60)
-      setLocation('')
+      setDuration('1 hour')
+      setLocation(meetupSpots[0])
       setMessage('')
     } catch (error) {
       setErrorMessage(
@@ -53,6 +67,12 @@ export default function PersonDetail({ profile }) {
       setLoading(false)
     }
   }
+
+  if (requestSent) return <section className="session-request-success-state" role="status" aria-live="polite">
+    <span className="session-success-icon" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="29" /><path d="m18 33 9 9 19-20" /></svg></span>
+    <h2 id="profile-dialog-title">Your session request was sent successfully!</h2>
+    <p>You can track its status anytime in your Dashboard.</p>
+  </section>
 
   return (
     <>
@@ -93,81 +113,25 @@ export default function PersonDetail({ profile }) {
         </div>
       </div>
 
-      <h3>Request a Learning Session</h3>
-      <p>Choose a suitable date and time to request a session with this student.</p>
+      <h3>Propose a Skill Swap</h3>
+      <p>Choose a campus meetup spot and a preferred day and time. They can respond before anything is confirmed.</p>
 
       <form onSubmit={handleSubmit} className="session-request-form">
-        <label>
-          Date
-          <input
-            type="date"
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-            required
-          />
-        </label>
-
-        <label>
-          Start time
-          <input
-            type="time"
-            value={startTime}
-            onChange={(event) => setStartTime(event.target.value)}
-            required
-          />
-        </label>
-
-        <label>
-          Duration
-          <select
-            value={durationMinutes}
-            onChange={(event) => setDurationMinutes(event.target.value)}
-            required
-          >
-            <option value={15}>15 minutes</option>
-            <option value={30}>30 minutes</option>
-            <option value={60}>1 hour</option>
-            <option value={90}>1 hour 30 minutes</option>
-            <option value={120}>2 hours</option>
-            <option value={180}>3 hours</option>
-            <option value={240}>4 hours</option>
-          </select>
-        </label>
-
-        <label>
-          Location
-          <input
-            type="text"
-            value={location}
-            onChange={(event) => setLocation(event.target.value)}
-            minLength={2}
-            maxLength={80}
-            placeholder="Where should the session take place?"
-            required
-          />
-        </label>
-
-        <label>
-          Message (optional)
-          <textarea
-            value={message}
-            onChange={(event) => setMessage(event.target.value)}
-            maxLength={300}
-            placeholder="Tell them what you would like to learn..."
-          />
-        </label>
-
-        {successMessage && (
-          <p className="request-success">{successMessage}</p>
-        )}
+        <div className="session-request-fields">
+          <SessionDatePicker value={date} onChange={setDate} label="Preferred day" />
+          <SessionTimePicker value={startTime} onChange={setStartTime} label="Preferred time" />
+          <DropdownSelect fieldId="session-meetup-spot" label="RNSIT meetup spot" value={location} options={meetupSpots} onChange={setLocation} />
+          <DropdownSelect fieldId="session-duration" label="Session length" value={duration} options={durationOptions} onChange={setDuration} />
+          <label className="profile-field session-request-note">Short intro note <small>Optional · up to 300 characters</small>
+            <textarea value={message} onChange={(event) => setMessage(event.target.value)} maxLength={300} placeholder="Hi! I’d love to learn together. I can help you with…" />
+          </label>
+        </div>
 
         {errorMessage && (
           <p className="request-error">{errorMessage}</p>
         )}
 
-        <button type="submit" disabled={loading}>
-          {loading ? 'Sending...' : 'Send Session Request'}
-        </button>
+        <button className="button session-request-submit" type="submit" disabled={loading}>{loading ? 'Sending…' : 'Send swap proposal'} <span>↗</span></button>
       </form>
     </>
   )

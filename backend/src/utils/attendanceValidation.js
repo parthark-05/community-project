@@ -1,5 +1,4 @@
 import { FEEDBACK_RULES } from './rewardRules.js'
-import { VERIFICATION_RULES } from './sessionRules.js'
 import { clean } from './text.js'
 
 // Strict input checks. Error messages never repeat what the caller sent.
@@ -31,19 +30,6 @@ export function validateLocation(body) {
     }
   }
   return { errors, data: { latitude: body.latitude, longitude: body.longitude } }
-}
-
-export function validateCode(body) {
-  const errors = checkShape(body, ['sessionCode'])
-  if (!isPlainObject(body)) return { errors }
-
-  // Capitals, spaces and hyphens do not matter when typing a code
-  const code = typeof body.sessionCode === 'string' ? body.sessionCode.replace(/[\s-]/g, '').toUpperCase() : ''
-  const { alphabet, length } = VERIFICATION_RULES.code
-  if (code.length !== length || [...code].some((char) => !alphabet.includes(char))) {
-    errors.push({ field: 'sessionCode', message: `Enter the ${length}-character session code` })
-  }
-  return { errors, data: { code } }
 }
 
 export function validateFeedback(body) {

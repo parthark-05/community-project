@@ -1,4 +1,5 @@
 import { SessionRequest } from '../models/SessionRequest.js'
+import { isWithinCampus } from '../utils/geo.js'
 import { SESSION_STATUS, toCampusDateTime, VERIFICATION_RULES } from '../utils/sessionRules.js'
 import { findDiscoverableUser, toPagination, toPublicProfile } from './publicProfile.js'
 
@@ -48,12 +49,10 @@ function toView(request, viewerId, now = new Date()) {
     respondedAt: request.respondedAt,
     cancelledAt: request.cancelledAt,
     cancelledBy,
-    // Progress only. Codes and locations are never included.
+    // Progress only. GPS coordinates are checked and discarded.
     progress: {
-      codeVerified: Boolean(request.attendance?.codeVerifiedAt),
-      checkInStarted: Boolean(request.attendance?.checkInStartedAt),
-      checkedIn: Boolean(request.attendance?.checkedInAt),
-      checkedOut: Boolean(request.attendance?.checkedOutAt),
+      acceptedLocationChecked: Boolean(request.attendance?.acceptedLocationCheckedAt),
+      endLocation: request.attendance?.endedAt ? 'VERIFIED' : request.attendance?.endConfirmedBy?.some((id) => String(id) === String(viewerId)) ? 'WAITING_FOR_PARTNER' : request.attendance?.endConfirmedBy?.length ? 'PARTNER_WAITING_FOR_YOU' : 'NOT_STARTED',
     },
     completedAt: request.completedAt ?? null,
     participant: toParticipant(isRecipient ? request.requester : request.recipient),
@@ -84,15 +83,15 @@ export async function createRequest(user, { recipientPublicId, ...details }) {
   const activeKey = pairKey(user._id, recipient._id)
   const now = new Date()
 
-  // Free the slot if an earlier request is over. A session whose check-in succeeded keeps
-  // it until check-out closes, so it can still be completed first.
+  // Free the slot if an earlier request is over. A session already in its end-location
+  // check remains active until both students finish.
   const checkOutClosed = new Date(now.getTime() - VERIFICATION_RULES.checkOutGraceMs)
   await SessionRequest.updateMany(
     {
       activeKey,
       $or: [
         { status: PENDING, startsAt: { $lte: now } },
-        { status: ACCEPTED, endsAt: { $lte: now }, 'attendance.checkedInAt': null },
+        { status: ACCEPTED, endsAt: { $lte: now }, 'attendance.endConfirmedBy.0': { $exists: false } },
         { status: ACCEPTED, endsAt: { $lte: checkOutClosed } },
       ],
     },
@@ -115,7 +114,7 @@ const actions = {
     allowed: (userId) => ({ recipient: userId }),
     from: [PENDING],
     stillOpen: (now) => ({ startsAt: { $gt: now } }),
-    update: (userId, now) => ({ $set: { status: ACCEPTED, respondedAt: now } }),
+    update: (userId, now) => ({ $set: { status: ACCEPTED, respondedAt: now, 'attendance.acceptedLocationCheckedAt': now } }),
   },
   decline: {
     allowed: (userId) => ({ recipient: userId }),
@@ -127,14 +126,17 @@ const actions = {
     allowed: involving,
     from: [PENDING, ACCEPTED],
     // Not possible once the session has ended or anyone has checked in
-    stillOpen: (now) => ({ endsAt: { $gt: now }, 'attendance.checkInStartedAt': null }),
+    stillOpen: (now) => ({ endsAt: { $gt: now }, 'attendance.endedAt': null }),
     update: (userId, now) => ({ $set: { status: CANCELLED, cancelledAt: now, cancelledBy: userId }, $unset: { activeKey: 1 } }),
   },
 }
 
-export async function changeStatus(user, publicId, actionName) {
+export async function changeStatus(user, publicId, actionName, location) {
   const notFound = notFoundFailure()
   if (!PUBLIC_ID_PATTERN.test(publicId)) return notFound
+  if (actionName === 'accept' && !isWithinCampus(location)) {
+    return failure(422, 'OUTSIDE_CAMPUS_AREA', 'You need to be within 5 km of RNSIT to accept this session.')
+  }
 
   const action = actions[actionName]
   const now = new Date()
@@ -155,8 +157,8 @@ export async function changeStatus(user, publicId, actionName) {
   if (!action.from.includes(current.status)) {
     return failure(409, 'INVALID_STATUS', `A ${current.status.toLowerCase()} request cannot be changed this way.`)
   }
-  if (actionName === 'cancel' && current.attendance?.checkInStartedAt) {
-    return failure(409, 'CHECK_IN_STARTED', 'A session cannot be cancelled after check-in has begun.')
+  if (actionName === 'cancel' && current.attendance?.endConfirmedBy?.length) {
+    return failure(409, 'SESSION_END_STARTED', 'A session cannot be cancelled after an end-location check has begun.')
   }
   return failure(409, 'REQUEST_EXPIRED', 'The time for this session has passed.')
 }
