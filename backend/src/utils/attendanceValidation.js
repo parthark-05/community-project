@@ -1,4 +1,4 @@
-import { FEEDBACK_RULES } from './rewardRules.js'
+import { CREDIT_RULES, FEEDBACK_RULES } from './rewardRules.js'
 import { clean } from './text.js'
 
 // Strict input checks. Error messages never repeat what the caller sent.
@@ -33,12 +33,17 @@ export function validateLocation(body) {
 }
 
 export function validateFeedback(body) {
-  const errors = checkShape(body, ['rating', 'comment'])
+  const errors = checkShape(body, ['rating', 'comment', 'creditsToGive'])
   if (!isPlainObject(body)) return { errors }
 
   const { min, max } = FEEDBACK_RULES.rating
   if (!Number.isInteger(body.rating) || body.rating < min || body.rating > max) {
     errors.push({ field: 'rating', message: `Must be a whole number from ${min} to ${max}` })
+  }
+
+  const creditsToGive = body.creditsToGive === undefined ? 0 : body.creditsToGive
+  if (!Number.isInteger(creditsToGive) || creditsToGive < 0 || creditsToGive > CREDIT_RULES.maxPerSession) {
+    errors.push({ field: 'creditsToGive', message: `Must be a whole number from 0 to ${CREDIT_RULES.maxPerSession}` })
   }
 
   let comment = ''
@@ -49,5 +54,5 @@ export function validateFeedback(body) {
       errors.push({ field: 'comment', message: `Must be at most ${FEEDBACK_RULES.commentMax} characters` })
     }
   }
-  return { errors, data: { rating: body.rating, comment } }
+  return { errors, data: { rating: body.rating, comment, creditsToGive } }
 }

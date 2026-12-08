@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import mongoose from 'mongoose'
 import { User } from '../../src/models/User.js'
+import { RewardTransaction } from '../../src/models/RewardTransaction.js'
 import { assertNotLogged, call, countByStatus, createUser, expectStatus, logs, person, signIn, skill, useTestApp } from '../helpers/harness.js'
 
 useTestApp()
@@ -54,6 +55,20 @@ describe('creating a profile', () => {
     assert.equal(body.profile.profileCompleted, true)
     assert.equal(body.profile.name, 'New Person')
     expectStatus(await create(me), 409, 'PROFILE_EXISTS')
+  })
+
+  it('grants 10 Welcome Credits and 15 XP only once when the profile is completed', async () => {
+    const me = await newcomer()
+    expectStatus(await create(me), 201)
+    const balance = expectStatus(await call(me, 'GET', '/api/rewards/balance'), 200).body.balance
+    assert.deepEqual(balance, { credits: 10, xp: 15 })
+    const grants = await RewardTransaction.find({ user: me._id }).lean()
+    assert.deepEqual(grants.map(({ kind, reason, amount }) => ({ kind, reason, amount })).sort((a, b) => a.kind.localeCompare(b.kind)), [
+      { kind: 'CREDIT', reason: 'PROFILE_SETUP', amount: 10 },
+      { kind: 'XP', reason: 'PROFILE_SETUP', amount: 15 },
+    ])
+    expectStatus(await create(me), 409, 'PROFILE_EXISTS')
+    assert.equal(await RewardTransaction.countDocuments({ user: me._id }), 2)
   })
 
   it('lists the fields that are wrong or missing', async () => {
@@ -164,7 +179,10 @@ describe('simultaneous profile changes', () => {
 
     assert.deepEqual(countByStatus(results), { 201: 1, 409: 1 })
     const winner = results.findIndex((r) => r.status === 201)
-    assertSafeConflict(results[1 - winner], me)
+    const loser = results[1 - winner]
+    assert.ok(['PROFILE_CONFLICT', 'PROFILE_EXISTS'].includes(loser.body.code))
+    assert.ok(!loser.text.includes(String(me._id)))
+    assert.ok(!/version|mongo|document|__v|E11000/i.test(loser.text))
     assert.deepEqual(await stored(me), bodies[winner])
     assert.equal(serverErrors(), errorsBefore)
     expectStatus(await create(me, bodies[1 - winner]), 409, 'PROFILE_EXISTS')

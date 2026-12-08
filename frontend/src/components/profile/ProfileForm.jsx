@@ -172,6 +172,7 @@ export default function ProfileForm({ onSaved, onCancel }) {
           </div>
           {errors.availability && <span className="profile-field-error" role="alert">{errors.availability}</span>}
         </fieldset>
+        {creating && <p className="profile-setup-reward-note">Setting up at least one skill to teach and one to learn earns <strong>+15 XP</strong> and <strong>10 Welcome Credits</strong> from KalaSetu so you can thank your first instructor.</p>}
         {message && <p className="profile-form-message" role="alert">{message}</p>}
         <div className="profile-actions profile-field-wide">
           <button className="button profile-submit" type="submit" disabled={saving}>{saving ? 'Saving…' : creating ? 'Save my skill profile' : 'Save changes'} <span>↗</span></button>

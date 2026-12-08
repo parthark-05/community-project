@@ -91,13 +91,13 @@ export default function BackendSessionTracker({ onBalanceChange }) {
 
   const sendFeedback = async (session) => {
     const id = session.publicId
-    const draft = drafts[id] || { rating: 5, comment: '' }
+    const draft = drafts[id] || { rating: 5, comment: '', creditsToGive: 0 }
     setBusyId(id)
     setError('')
     setMessage('')
     try {
-      await submitSessionFeedback(id, { rating: Number(draft.rating), comment: draft.comment })
-      setMessage('Thanks for sharing your feedback.')
+      const result = await submitSessionFeedback(id, { rating: Number(draft.rating), comment: draft.comment, creditsToGive: Number(draft.creditsToGive) || 0 })
+      setMessage(result.creditTransfer?.sent ? `Thanks for your feedback. You sent ${result.creditTransfer.sent} Recognition Credits to your instructor.` : 'Thanks for sharing your feedback.')
       await refresh()
     } catch (actionError) {
       setError(actionError.message || 'Could not save your feedback.')
@@ -136,12 +136,13 @@ export default function BackendSessionTracker({ onBalanceChange }) {
       {completedSessions.length > 0 && <div className="backend-feedback-list"><div><span className="section-kicker">SESSION COMPLETE</span><h3>Share your feedback</h3></div>{completedSessions.map((session) => {
         const id = session.publicId
         const status = feedback[id]
-        const draft = drafts[id] || { rating: 5, comment: '' }
+        const draft = drafts[id] || { rating: 5, comment: '', creditsToGive: 0 }
         return <article className="backend-feedback-card" key={id}>
           <div><strong>With {session.participant?.name || 'your campus peer'}</strong><small>{asDate(session.startsAt)}</small></div>
           {status?.submitted ? <p className="session-message" role="status">Feedback submitted. It will be shared after both students have sent theirs.</p> : <form onSubmit={(event) => { event.preventDefault(); void sendFeedback(session) }}>
             <label className="profile-field"><span>Session rating</span><select value={draft.rating} onChange={(event) => setDrafts((current) => ({ ...current, [id]: { ...draft, rating: event.target.value } }))}><option value="5">5 · Excellent</option><option value="4">4 · Great</option><option value="3">3 · Good</option><option value="2">2 · Could be better</option><option value="1">1 · Poor</option></select></label>
             <label className="profile-field"><span>Message (optional)</span><textarea maxLength={500} value={draft.comment} onChange={(event) => setDrafts((current) => ({ ...current, [id]: { ...draft, comment: event.target.value } }))} placeholder="Share what made the session helpful…" /></label>
+            {session.direction === 'outgoing' && <label className="profile-field"><span>Thank your instructor with Recognition Credits</span><select value={draft.creditsToGive} onChange={(event) => setDrafts((current) => ({ ...current, [id]: { ...draft, creditsToGive: Number(event.target.value) } }))}><option value={0}>No credits</option>{Array.from({ length: Math.min(10, balance.credits) }, (_, index) => index + 1).map((amount) => <option key={amount} value={amount}>{amount} {amount === 1 ? 'credit' : 'credits'}</option>)}</select></label>}
             <button className="button button-small" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Send feedback'}</button>
           </form>}
         </article>

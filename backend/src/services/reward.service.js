@@ -61,6 +61,27 @@ export async function award(userId, reason, request, now, session, overrides = {
   return awarded
 }
 
+// One-time account grant, written in the same transaction as profile completion.
+export async function awardProfileSetup(userId, now, session) {
+  const { credits, xp } = REWARD_RULES[REWARD_REASONS.PROFILE_SETUP]
+  const balance = await RewardBalance.findOneAndUpdate(
+    { user: userId },
+    { $inc: { credits, xp } },
+    { returnDocument: 'after', session },
+  )
+  const day = toCampusDateTime(now).date
+
+  await RewardTransaction.create(
+    [
+      { user: userId, pairKey: `account:${userId}`, day, kind: REWARD_KINDS.CREDIT, reason: REWARD_REASONS.PROFILE_SETUP, amount: credits, balanceAfter: balance.credits },
+      { user: userId, pairKey: `account:${userId}`, day, kind: REWARD_KINDS.XP, reason: REWARD_REASONS.PROFILE_SETUP, amount: xp, balanceAfter: balance.xp },
+    ],
+    { session, ordered: true },
+  )
+
+  return { credits, xp }
+}
+
 // How many different sessions this pair has already been rewarded for today
 export async function rewardedSessionsToday(request, now, session) {
   const ids = await RewardTransaction.distinct('sessionRequest', {

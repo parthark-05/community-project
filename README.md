@@ -8,8 +8,8 @@ KalaSetu is a campus peer skill-sharing app for students at RNS Institute of Tec
 - **Verified student accounts:** Passwordless sign-in using an `@rnsit.ac.in` email address.
 - **Session requests:** Send, accept, decline, or cancel a proposed campus meetup.
 - **Location-based session flow:** The student accepting a request must be within 5 km of RNSIT. At the scheduled session end, both students confirm their current location within 5 km. The server checks coordinates and discards them; it does not save them.
-- **Feedback after completion:** Once both students confirm the end location, the session completes and each student can submit a rating and optional comment. Feedback stays hidden from the other student until both submit or the seven-day feedback window closes.
-- **XP and Campus Ranks:** Confirmed sessions automatically award `+50 XP` to the requester/learner and `+75 XP` to the recipient/teacher. Rank tiers are *Curious Learner*, *Skill Swapper*, *Kala Mentor*, and *Setu Guide*. Recognition Credits are a separate peer-feedback system and are not automatically awarded for completing a session.
+- **Feedback after completion:** Once both students confirm the end location, the session completes and each student can submit a rating and optional comment. The learner can optionally gift up to 10 Recognition Credits to the instructor. Feedback stays hidden from the other student until both submit or the seven-day feedback window closes.
+- **XP and Campus Ranks:** Completing a skill profile grants `10 Welcome Credits` and `+15 XP`. Confirmed sessions award `+50 XP` to the requester/learner and `+75 XP` to the recipient/teacher, at most once per pair each campus day. Rank tiers are *Curious Learner*, *Skill Swapper*, *Kala Mentor*, and *Setu Guide*.
 - **Demo Mode:** Sample accounts are available for previewing the frontend. Demo Mode uses sample data and does not exercise the real backend location flow.
 
 ## Technology
@@ -59,7 +59,7 @@ There is no generated or shared session code in this flow.
 
 ## Reward model
 
-XP measures activity and consistency. It is separate from Recognition Credits, which are intended for subjective peer appreciation. Session completion awards XP only. The planned first-account grant is 10 Welcome Credits, and the planned profile setup bonus is 15 XP; these grants and peer-to-peer credit transfers still need backend implementation.
+XP measures activity and consistency. It is separate from Recognition Credits, which are intended for peer appreciation. Completing a profile grants 10 Welcome Credits and 15 XP once. The learner can optionally gift up to 10 credits to the instructor with post-session feedback; both balances and ledger entries update together. Role-based XP is awarded at most once per pair each campus day.
 
 ## Backend scripts
 

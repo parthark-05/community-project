@@ -1,11 +1,13 @@
 import mongoose from 'mongoose'
 import { Feedback } from '../models/Feedback.js'
+import { RewardBalance } from '../models/RewardBalance.js'
+import { RewardTransaction } from '../models/RewardTransaction.js'
 import { SessionRequest } from '../models/SessionRequest.js'
-import { FEEDBACK_RULES, REWARD_REASONS } from '../utils/rewardRules.js'
-import { SESSION_STATUS } from '../utils/sessionRules.js'
+import { FEEDBACK_RULES, REWARD_KINDS, REWARD_REASONS } from '../utils/rewardRules.js'
+import { SESSION_STATUS, toCampusDateTime } from '../utils/sessionRules.js'
 import { findDiscoverableUser, toPagination } from './publicProfile.js'
 import { award, ensureBalances, lockBalances } from './reward.service.js'
-import { failure, findParticipantRequest, notFoundFailure, toParticipant, withParticipants } from './sessionRequest.service.js'
+import { failure, findParticipantRequest, notFoundFailure, pairKey, toParticipant, withParticipants } from './sessionRequest.service.js'
 
 const { COMPLETED } = SESSION_STATUS
 
@@ -16,21 +18,52 @@ function notCompleted() {
   return failure(409, 'SESSION_NOT_COMPLETED', 'Feedback is available only for completed sessions.')
 }
 
-export async function submitFeedback(user, publicId, { rating, comment }) {
+export async function submitFeedback(user, publicId, { rating, comment, creditsToGive = 0 }) {
   const request = await findParticipantRequest(publicId, user._id)
   if (!request) return notFoundFailure()
   if (request.status !== COMPLETED) return notCompleted()
   if (closesAt(request) <= new Date()) return failure(409, 'FEEDBACK_CLOSED', 'The time for feedback has passed.')
 
   const recipient = String(request.requester) === String(user._id) ? request.recipient : request.requester
-  await ensureBalances([user._id])
+  const isLearner = String(request.requester) === String(user._id)
+  if (creditsToGive > 0 && !isLearner) {
+    return failure(403, 'CREDITS_ONLY_LEARNER', 'Only the student who requested to learn can thank the instructor with credits.')
+  }
+  await ensureBalances([request.requester, request.recipient])
 
   let saved
+  const insufficientCredits = new Error('INSUFFICIENT_RECOGNITION_CREDITS')
   try {
     await mongoose.connection.transaction(async (session) => {
       const now = new Date()
       // Writing here first makes two simultaneous submissions take turns
       await lockBalances([request.requester, request.recipient], session)
+
+      let creditTransfer = { sent: 0, received: 0 }
+      if (creditsToGive > 0) {
+        const senderBalance = await RewardBalance.findOneAndUpdate(
+          { user: request.requester, credits: { $gte: creditsToGive } },
+          { $inc: { credits: -creditsToGive } },
+          { returnDocument: 'after', session },
+        )
+        if (!senderBalance) throw insufficientCredits
+
+        const receiverBalance = await RewardBalance.findOneAndUpdate(
+          { user: request.recipient },
+          { $inc: { credits: creditsToGive } },
+          { returnDocument: 'after', session },
+        )
+        const day = toCampusDateTime(now).date
+        const sharedPair = pairKey(request.requester, request.recipient)
+        await RewardTransaction.create(
+          [
+            { user: request.requester, sessionRequest: request._id, pairKey: sharedPair, day, kind: REWARD_KINDS.CREDIT, reason: REWARD_REASONS.CREDIT_GIFT_SENT, amount: creditsToGive, balanceAfter: senderBalance.credits },
+            { user: request.recipient, sessionRequest: request._id, pairKey: sharedPair, day, kind: REWARD_KINDS.CREDIT, reason: REWARD_REASONS.CREDIT_GIFT_RECEIVED, amount: creditsToGive, balanceAfter: receiverBalance.credits },
+          ],
+          { session, ordered: true },
+        )
+        creditTransfer = { sent: creditsToGive, received: creditsToGive }
+      }
 
       const other = await Feedback.findOne({ sessionRequest: request._id, author: recipient }).session(session)
       const [entry] = await Feedback.create(
@@ -41,9 +74,10 @@ export async function submitFeedback(user, publicId, { rating, comment }) {
       if (other) await Feedback.updateOne({ _id: other._id }, { visibleAt: now }, { session })
 
       const rewards = await award(user._id, REWARD_REASONS.FEEDBACK, request, now, session)
-      saved = { feedback: toOwn(entry), visibleToOther: Boolean(other), rewards }
+      saved = { feedback: toOwn(entry), visibleToOther: Boolean(other), rewards, creditTransfer }
     })
   } catch (error) {
+    if (error === insufficientCredits) return failure(409, 'INSUFFICIENT_RECOGNITION_CREDITS', 'You do not have enough Recognition Credits for that thank-you.')
     if (error.code !== 11000) throw error
     return failure(409, 'FEEDBACK_ALREADY_SUBMITTED', 'You have already given feedback for this session.')
   }

@@ -2,12 +2,12 @@ import '../helpers/testEnv.js' // must stay first
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { SessionRequest } from '../../src/models/SessionRequest.js'
-import { alter, assertResponsesPrivate, call, countByStatus, createSession, createUser, expectStatus, MINUTE, people, person, requestBody, resetLimits, sessionUrl, useTestApp } from '../helpers/harness.js'
+import { alter, assertResponsesPrivate, call, CAMPUS, countByStatus, createSession, createUser, expectStatus, MINUTE, people, person, requestBody, resetLimits, sessionUrl, useTestApp } from '../helpers/harness.js'
 
 useTestApp()
 
 const send = (from, body) => call(from, 'POST', '/api/sessions/requests', { body })
-const act = (who, request, action) => call(who, 'POST', sessionUrl(request, action))
+const act = (who, request, action) => call(who, 'POST', sessionUrl(request, action), action === 'accept' ? { body: CAMPUS } : {})
 const list = async (who, path) => expectStatus(await call(who, 'GET', `/api/sessions/${path}`), 200).body
 const ids = (body) => body.results.map((r) => r.publicId)
 
@@ -104,6 +104,14 @@ describe('answering and cancelling', () => {
     const { body } = expectStatus(await act(b, request, 'accept'), 200)
     assert.equal(body.request.status, 'ACCEPTED')
     assert.ok(body.request.respondedAt)
+  })
+
+  it('requires the recipient to be within the campus radius to accept', async () => {
+    const { b, request } = await pending()
+    const outside = await call(b, 'POST', sessionUrl(request, 'accept'), { body: { latitude: 0, longitude: 0 } })
+    expectStatus(outside, 422, 'OUTSIDE_CAMPUS_AREA')
+    assert.equal((await SessionRequest.findOne({ publicId: request.publicId })).status, 'PENDING')
+    expectStatus(await act(b, request, 'accept'), 200)
   })
 
   it('hides requests from outsiders and unknown IDs', async () => {

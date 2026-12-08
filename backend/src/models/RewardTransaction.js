@@ -10,7 +10,7 @@ const rewardTransactionSchema = new mongoose.Schema(
   {
     publicId: fixed(String, { unique: true, default: () => randomUUID() }),
     user: ref('User'),
-    sessionRequest: ref('SessionRequest'),
+    sessionRequest: { ...ref('SessionRequest'), required: false },
     pairKey: fixed(String), // the two participants, for the daily limit
     day: fixed(String), // campus date, YYYY-MM-DD
     kind: fixed(String, { enum: Object.values(REWARD_KINDS) }),

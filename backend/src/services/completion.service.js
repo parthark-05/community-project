@@ -2,7 +2,7 @@ import mongoose from 'mongoose'
 import { SessionRequest } from '../models/SessionRequest.js'
 import { REWARD_REASONS } from '../utils/rewardRules.js'
 import { SESSION_STATUS } from '../utils/sessionRules.js'
-import { award, ensureBalances, lockBalances } from './reward.service.js'
+import { award, ensureBalances, lockBalances, rewardedSessionsToday } from './reward.service.js'
 import { failure, findParticipantRequest, notFoundFailure, view } from './sessionRequest.service.js'
 
 const { ACCEPTED, COMPLETED } = SESSION_STATUS
@@ -36,13 +36,16 @@ export async function completeSession(user, publicId) {
     if (!request) return // someone else completed it first
 
     await lockBalances(participants, session)
-    rewards = { eligible: true, credits: 0, xp: 0 }
-    for (const participant of participants) {
-      // The requester is the learner for a proposed learning session; the recipient
-      // teaches the skill they listed. Credits are peer-awarded separately.
-      const xp = String(participant) === String(request.requester) ? 50 : 75
-      const given = await award(participant, REWARD_REASONS.SESSION, request, now, session, { credits: 0, xp })
-      if (String(participant) === String(user._id)) Object.assign(rewards, given)
+    const eligible = (await rewardedSessionsToday(request, now, session)) === 0
+    rewards = { eligible, credits: 0, xp: 0 }
+    if (eligible) {
+      for (const participant of participants) {
+        // The requester is the learner for a proposed learning session; the recipient
+        // teaches the skill they listed. Credits are peer-awarded separately.
+        const xp = String(participant) === String(request.requester) ? 50 : 75
+        const given = await award(participant, REWARD_REASONS.SESSION, request, now, session, { credits: 0, xp })
+        if (String(participant) === String(user._id)) Object.assign(rewards, given)
+      }
     }
   })
 

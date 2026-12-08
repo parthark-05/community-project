@@ -74,7 +74,7 @@ runner, so there are no extra packages.
 | `tests/unit/` | Validation, distance, configuration and cookie settings |
 | `tests/integration/phase1-*` | Profiles, discovery, filters, paging, recommendations |
 | `tests/integration/phase2-*` | Eligibility, registration, login, cookies, logout, session requests |
-| `tests/integration/phase3-*` | Previous code-based attendance flow; update needed for the current location-only session flow |
+| `tests/integration/phase3-*` | Location-based session completion, feedback, rewards and ratings |
 | `tests/integration/platform.test.js` | Health, headers, errors, indexes, development login |
 | `tests/helpers/` | Environment, temporary database, accounts and HTTP client |
 
@@ -157,7 +157,7 @@ Lists accept `page` and `limit` (default 10, maximum 50). More detail:
 |---|---|
 | `GET /api/sessions/requests/:publicId/verification` | Returns whether either or both students confirmed the end location |
 | `POST /api/sessions/requests/:publicId/end` | Both participants send current coordinates at the scheduled end; each must be within 5 km. Coordinates are checked and discarded. The second confirmation completes the session and awards XP. |
-| `POST` and `GET /api/sessions/requests/:publicId/feedback` | Submit or read session feedback; hidden until both have written or 7 days pass |
+| `POST` and `GET /api/sessions/requests/:publicId/feedback` | Submit or read session feedback; hidden until both have written or 7 days pass. The learner may optionally gift up to 10 Recognition Credits to the instructor while submitting feedback. |
 | `GET /api/rewards/balance` and `/transactions` | Your credits, XP and history |
 | `GET /api/feedback/received` | Your received feedback and average |
 | `GET /api/feedback/students/:publicId/rating` | Another student's average (needs 3 or more ratings) |
@@ -167,8 +167,10 @@ The campus centre and radius are fixed in `src/utils/sessionRules.js`.
 
 ## Who appears in discovery
 
-Only accounts with a verified college email and a completed profile. Students are identified
-to each other by `publicId`, never by database ID or email.
+Only accounts with a verified college email and a completed profile. Completing a profile grants
+10 Welcome Credits and 15 XP once, recorded in the reward transaction history. Students are identified
+to each other by `publicId`, never by database ID or email. Session XP is awarded once per participant pair
+per campus day; optional learner-to-instructor credit gifts are recorded as sent and received transactions.
 
 ## Rate limits (per 15 minutes)
 

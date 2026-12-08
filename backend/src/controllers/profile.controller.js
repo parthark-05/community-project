@@ -1,4 +1,6 @@
 import mongoose from 'mongoose'
+import { User } from '../models/User.js'
+import { ensureBalances, lockBalances, awardProfileSetup } from '../services/reward.service.js'
 import { validateProfile } from '../utils/profileValidation.js'
 
 // The unique indexes that give each person one account (see models/User.js)
@@ -65,8 +67,32 @@ export async function createProfile(req, res) {
   const { data, errors } = validateProfile(req.body, { requireComplete: true })
   if (errors.length) return sendInvalid(res, errors)
 
-  req.user.set({ ...data, profileCompleted: true })
-  if (!(await saveProfile(res, req.user))) return
+  const userId = req.user._id
+  await ensureBalances([userId])
+  const session = await mongoose.startSession()
+  try {
+    await session.withTransaction(async () => {
+      const user = await User.findOne({ _id: userId, profileCompleted: false }).session(session)
+      if (!user) return
+
+      user.set({ ...data, profileCompleted: true })
+      await user.save({ session })
+      await lockBalances([userId], session)
+      await awardProfileSetup(userId, new Date(), session)
+      req.user = user
+    })
+  } catch (error) {
+    if (error instanceof mongoose.Error.VersionError) {
+      return res.status(409).json({ code: 'PROFILE_CONFLICT', message: 'Your profile was changed by another request. Reload it and try again.' })
+    }
+    throw error
+  } finally {
+    await session.endSession()
+  }
+
+  if (!req.user.profileCompleted) {
+    return res.status(409).json({ code: 'PROFILE_EXISTS', message: 'Profile already completed. Use PATCH to update it.' })
+  }
   res.status(201).json({ profile: await toProfile(req.user) })
 }
 
