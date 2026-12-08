@@ -3,10 +3,9 @@ export const REWARD_KINDS = Object.freeze({ CREDIT: 'CREDIT', XP: 'XP' })
 export const REWARD_REASONS = Object.freeze({ SESSION: 'SESSION_COMPLETED', FEEDBACK: 'FEEDBACK_SUBMITTED' })
 
 export const REWARD_RULES = Object.freeze({
-  [REWARD_REASONS.SESSION]: { credits: 10, xp: 50 }, // for each participant
-  [REWARD_REASONS.FEEDBACK]: { credits: 0, xp: 10 }, // for the person who wrote it
-  // Stops two students earning again and again by repeating short sessions
-  maxRewardedSessionsPerPairPerDay: 1,
+  // Session credits are peer-awarded separately through feedback.
+  [REWARD_REASONS.SESSION]: { credits: 0, xp: 50 },
+  [REWARD_REASONS.FEEDBACK]: { credits: 0, xp: 0 },
 })
 
 export const FEEDBACK_RULES = Object.freeze({

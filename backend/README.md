@@ -74,7 +74,7 @@ runner, so there are no extra packages.
 | `tests/unit/` | Validation, distance, configuration and cookie settings |
 | `tests/integration/phase1-*` | Profiles, discovery, filters, paging, recommendations |
 | `tests/integration/phase2-*` | Eligibility, registration, login, cookies, logout, session requests |
-| `tests/integration/phase3-*` | Codes, check-in and check-out, completion, rewards, feedback, ratings |
+| `tests/integration/phase3-*` | Previous code-based attendance flow; update needed for the current location-only session flow |
 | `tests/integration/platform.test.js` | Health, headers, errors, indexes, development login |
 | `tests/helpers/` | Environment, temporary database, accounts and HTTP client |
 
@@ -135,7 +135,7 @@ The session is an HTTP-only cookie. A browser frontend must send requests with
 Without real email, set `EMAIL_TRANSPORT=console` (development only); codes then appear in the
 server terminal.
 
-## Session requests
+## Session requests and campus location checks
 
 All endpoints need a signed-in, verified student with a completed profile.
 
@@ -143,30 +143,26 @@ All endpoints need a signed-in, verified student with a completed profile.
 |---|---|
 | `POST /api/sessions/requests` | Send a request |
 | `GET /api/sessions/requests/incoming` and `/outgoing` | Requests received or sent, newest first |
-| `POST /api/sessions/requests/:publicId/accept` and `/decline` | Recipient only |
+| `POST /api/sessions/requests/:publicId/accept` | Recipient only; body must include current `latitude` and `longitude`, checked against the 5 km campus radius |
+| `POST /api/sessions/requests/:publicId/decline` | Recipient only |
 | `POST /api/sessions/requests/:publicId/cancel` | Either participant |
 | `GET /api/sessions/upcoming`, `/pending`, `/past` | Time-based lists; `/past` includes completed sessions |
 
 Lists accept `page` and `limit` (default 10, maximum 50). More detail:
 [docs/PHASE3_HANDOVER.md](docs/PHASE3_HANDOVER.md).
 
-## Meeting, completion and recognition
+## Session end and feedback
 
 | Endpoint | What it does |
 |---|---|
-| `GET /api/sessions/requests/:publicId/verification` | Where the verification has got to |
-| `POST .../code` and `.../code/verify` | One participant shows a code, the other enters it |
-| `POST .../check-in` and `.../check-out` | Both send a location; each must be within 5 km of the RNSIT campus |
-| `POST .../complete` | Completes the session and awards credits and XP |
-| `POST` and `GET .../feedback` | Rate the session; hidden until both have written or 7 days pass |
+| `GET /api/sessions/requests/:publicId/verification` | Returns whether either or both students confirmed the end location |
+| `POST /api/sessions/requests/:publicId/end` | Both participants send current coordinates at the scheduled end; each must be within 5 km. Coordinates are checked and discarded. The second confirmation completes the session and awards XP. |
+| `POST` and `GET /api/sessions/requests/:publicId/feedback` | Submit or read session feedback; hidden until both have written or 7 days pass |
 | `GET /api/rewards/balance` and `/transactions` | Your credits, XP and history |
 | `GET /api/feedback/received` | Your received feedback and average |
 | `GET /api/feedback/students/:publicId/rating` | Another student's average (needs 3 or more ratings) |
 
-Request bodies, responses, errors and manual test steps are in
-[docs/PHASE3_HANDOVER.md](docs/PHASE3_HANDOVER.md); the design is in
-[docs/PHASE3_DESIGN.md](docs/PHASE3_DESIGN.md). Completion and feedback use transactions, so MongoDB
-must be a replica set (Atlas is).
+The session end and reward updates use MongoDB transactions, so the database must be a replica set (Atlas is).
 The campus centre and radius are fixed in `src/utils/sessionRules.js`.
 
 ## Who appears in discovery
@@ -182,8 +178,7 @@ to each other by `publicId`, never by database ID or email.
 | `POST .../request-otp` (shared) | 30 per IP address |
 | `POST .../verify-otp` (shared) | 60 per IP address |
 | `POST /api/sessions/requests` | 20 per signed-in user |
-| Creating and entering session codes (shared) | 30 per signed-in user |
-| Check-in, check-out, completion, sending feedback (shared) | 40 per signed-in user |
+| End-location confirmation and sending feedback (shared) | 40 per signed-in user |
 | `/api/rewards` and `/api/feedback` (shared) | 200 per signed-in user |
 | `GET /api/discovery` and `/recommendations` (shared) | 100 per signed-in user, and 600 per IP address |
 

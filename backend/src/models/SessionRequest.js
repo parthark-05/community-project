@@ -9,18 +9,9 @@ const userRef = { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
 // Locations are checked when they arrive and are never stored.
 const attendanceSchema = new mongoose.Schema(
   {
-    codeHash: { type: String, select: false },
-    codeIssuedBy: userRef,
-    codeIssuedAt: Date,
-    codeExpiresAt: Date,
-    codeAttempts: Number,
-    codesIssued: Number,
-    codeVerifiedAt: Date,
-    checkInStartedAt: Date, // first accepted check-in; cancellation is blocked from here
-    checkInBy: { type: [userRef], default: undefined }, // who has checked in
-    checkedInAt: Date, // both checked in
-    checkOutBy: { type: [userRef], default: undefined },
-    checkedOutAt: Date, // both checked out
+    acceptedLocationCheckedAt: Date,
+    endConfirmedBy: { type: [userRef], default: undefined },
+    endedAt: Date, // both students confirmed their end location
   },
   { _id: false },
 )

@@ -2,15 +2,11 @@ import { Router } from 'express'
 import {
   getFeedback,
   getVerificationState,
-  postCheckIn,
-  postCheckOut,
-  postCode,
-  postCodeVerify,
-  postComplete,
+  postEnd,
   postFeedback,
 } from '../controllers/attendance.controller.js'
 import { changeRequest, getList, postRequest } from '../controllers/sessionRequest.controller.js'
-import { sessionActionLimiter, sessionCodeLimiter, sessionCreateLimiter } from '../middleware/rateLimiters.js'
+import { sessionActionLimiter, sessionCreateLimiter } from '../middleware/rateLimiters.js'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { requireCompletedProfile } from '../middleware/requireCompletedProfile.js'
 
@@ -31,13 +27,9 @@ router.post('/requests/:requestId/accept', changeRequest('accept'))
 router.post('/requests/:requestId/decline', changeRequest('decline'))
 router.post('/requests/:requestId/cancel', changeRequest('cancel'))
 
-// Meeting verification, completion and feedback
+// Location-based session end and feedback
 router.get('/requests/:requestId/verification', getVerificationState)
-router.post('/requests/:requestId/code', sessionCodeLimiter, postCode)
-router.post('/requests/:requestId/code/verify', sessionCodeLimiter, postCodeVerify)
-router.post('/requests/:requestId/check-in', sessionActionLimiter, postCheckIn)
-router.post('/requests/:requestId/check-out', sessionActionLimiter, postCheckOut)
-router.post('/requests/:requestId/complete', sessionActionLimiter, postComplete)
+router.post('/requests/:requestId/end', sessionActionLimiter, postEnd)
 router.post('/requests/:requestId/feedback', sessionActionLimiter, postFeedback)
 router.get('/requests/:requestId/feedback', getFeedback)
 

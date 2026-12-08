@@ -138,7 +138,7 @@ export default function AuthFlow({ mode, onSwitchMode, onDone }) {
       try {
         const user = await copy.verify(email.trim(), code)
         signedIn(user)
-        onDone()
+        onDone(user)
       } catch (failure) {
         setCode('')
         setError(describeError(failure))

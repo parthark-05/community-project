@@ -26,11 +26,13 @@ export async function lockBalances(userIds, session) {
 }
 
 // Adds history entries and updates the balance, inside the caller's transaction
-export async function award(userId, reason, request, now, session) {
+export async function award(userId, reason, request, now, session, overrides = {}) {
   const rule = REWARD_RULES[reason]
+  const credits = overrides.credits ?? rule.credits
+  const xp = overrides.xp ?? rule.xp
   const amounts = [
-    [REWARD_KINDS.CREDIT, 'credits', rule.credits],
-    [REWARD_KINDS.XP, 'xp', rule.xp],
+    [REWARD_KINDS.CREDIT, 'credits', credits],
+    [REWARD_KINDS.XP, 'xp', xp],
   ]
   const awarded = { credits: 0, xp: 0 }
 

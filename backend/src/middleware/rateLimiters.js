@@ -35,9 +35,7 @@ export const sessionCreateLimiter = discoveryLimit({
 
 const perUser = (identifier, limit) => discoveryLimit({ limit, identifier, keyGenerator: (req) => req.user.id })
 
-// Creating and entering session codes, together
-export const sessionCodeLimiter = perUser('session-code', 30)
-// Check-in, check-out, completion and feedback, together
+// Session location actions and feedback
 export const sessionActionLimiter = perUser('session-action', 40)
 // Credits, XP and ratings
 export const recognitionReadLimiter = perUser('recognition-read', 200)

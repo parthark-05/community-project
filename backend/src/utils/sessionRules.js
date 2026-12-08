@@ -8,22 +8,9 @@ export const SESSION_STATUS = Object.freeze({
   COMPLETED: 'COMPLETED',
 })
 
-const MINUTE = 60 * 1000
-
-// Session codes, check-in and check-out. See docs/PHASE3_DESIGN.md.
+// Location checks are enforced by the server. Coordinates are checked and discarded.
 export const VERIFICATION_RULES = Object.freeze({
-  code: {
-    // No 0, O, 1, I or L, which are easily confused when read aloud
-    alphabet: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789',
-    length: 8,
-    lifetimeMs: 10 * MINUTE,
-    cooldownMs: 30 * 1000,
-    maxPerSession: 10,
-    maxAttempts: 5, // guesses allowed per code
-  },
-  checkInOpensBeforeStartMs: 15 * MINUTE,
-  checkOutGraceMs: 120 * MINUTE, // how long after the scheduled end check-out stays open
-  minAttendanceFraction: 0.5, // share of the session that must pass between check-in and check-out
+  checkOutGraceMs: 120 * 60 * 1000, // how long after the scheduled end confirmations stay open
   // Fixed by the project: each participant must be this close to the campus centre of
   // RNS Institute of Technology, Bengaluru. Not configurable by callers or the environment.
   campus: Object.freeze({ latitude: 12.90111, longitude: 77.51806, radiusMetres: 5000 }),

@@ -37,7 +37,7 @@ function MatchCard({ profile, match, onView }) {
 export default function DiscoverySection({ onView, onFinishProfile }) {
   const { profile: me } = useProfile()
   const complete = Boolean(me?.profileCompleted)
-  const [view, setView] = useState(complete ? 'recommended' : 'everyone')
+  const [view, setView] = useState('everyone')
   const [filters, setFilters] = useState(noFilters)
   const [applied, setApplied] = useState(noFilters)
   const [page, setPage] = useState(1)
@@ -45,6 +45,10 @@ export default function DiscoverySection({ onView, onFinishProfile }) {
   const [state, setState] = useState({ status: 'loading', items: [], pagination: null, error: '' })
 
   const recommended = view === 'recommended' && complete
+
+  useEffect(() => {
+    if (complete) setView('recommended')
+  }, [complete])
 
   // Typing waits a moment before searching, so each keystroke is not a request
   useEffect(() => {
