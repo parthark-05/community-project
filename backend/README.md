@@ -167,7 +167,8 @@ The campus centre and radius are fixed in `src/utils/sessionRules.js`.
 
 ## Who appears in discovery
 
-Only accounts with a verified college email and a completed profile. Students are identified
+Only accounts with a verified college email and a completed profile. Completing a profile grants
+10 Welcome Credits and 15 XP once, recorded in the reward transaction history. Students are identified
 to each other by `publicId`, never by database ID or email.
 
 ## Rate limits (per 15 minutes)

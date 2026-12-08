@@ -843,6 +843,8 @@ main::before, main::after { translate: 0 calc(var(--page-scroll, 0px) * .5); }
 .signin-form { grid-template-columns: 1fr; }
 .signin-form .profile-field-wide { grid-column: auto; }
 .profile-form-message { grid-column: 1 / -1; margin: 0; color: #FFB0A9; font-size: 11px; line-height: 1.5; }
+.profile-setup-reward-note { grid-column: 1 / -1; margin: 0; padding: 12px 14px; border: 1px solid var(--border-subtle); border-radius: 12px; color: var(--text-secondary); background: var(--bg-surface-muted); font-size: 12px; line-height: 1.6; }
+.profile-setup-reward-note strong { color: var(--text-primary); }
 .signin-signup-prompt { display: flex; justify-content: center; align-items: center; gap: 7px; margin-top: 17px; color: #C1C9B9; font-size: 12px; }
 .signin-signup-link { padding: 4px 6px; border: 0; color: #C6A9FF; background: transparent; font: 700 12px 'DM Sans', sans-serif; cursor: pointer; }
 .signin-signup-link:hover { color: #E8DCC4; text-decoration: underline; text-underline-offset: 3px; }
