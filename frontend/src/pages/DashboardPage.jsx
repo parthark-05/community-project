@@ -26,6 +26,8 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, ba
   const [requestsLoading, setRequestsLoading] = useState(false)
   const [requestsError, setRequestsError] = useState('')
   const [requestActionId, setRequestActionId] = useState('')
+  const [backendCompletedCount, setBackendCompletedCount] = useState(0)
+  const [receivedFeedback, setReceivedFeedback] = useState({ summary: { average: null, count: 0 }, results: [] })
   const [backendBalance, setBackendBalance] = useState({ credits: user.recognitionCredits ?? user.credits ?? 0, xp: user.xp ?? 0 })
   const requests = demoMode
     ? demoRequests.filter((request) => request.recipientId === user.id).map((request) => ({ ...request, studentName: request.requesterName || request.studentName }))
@@ -209,7 +211,11 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, ba
         </div>
         {editingSkills ? <ProfileSkillsEditor canTeach={user.canTeach} wantsToLearn={user.wantsToLearn} onSave={saveSkills} onCancel={() => setEditingSkills(false)} /> : <button className="subtle-action" type="button" onClick={() => setEditingSkills(true)}>Edit my skills</button>}
       </article>
-      <article className="dashboard-panel recognition-panel"><span className="section-kicker">COMMUNITY RECOGNITION</span><strong className="recognition-count">{user.completedSessions || 0}</strong><h3>Sessions completed</h3><div className="feedback-tag-row">{(user.feedbackTags || []).length ? user.feedbackTags.map((tag) => <span className="praise-tag" key={tag}>{tag}</span>) : <small>Your peer feedback tags will show here.</small>}</div><button className="text-link" type="button" onClick={() => document.getElementById('session-tracker')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Go to session tracker ↓</button></article>
+      <article className="dashboard-panel recognition-panel"><span className="section-kicker">COMMUNITY RECOGNITION</span><strong className="recognition-count">{backendMode ? backendCompletedCount : (user.completedSessions || 0)}</strong><h3>Sessions completed</h3><div className="feedback-tag-row">{backendMode
+          ? (receivedFeedback.results.length
+            ? <>{receivedFeedback.summary.average !== null && <span className="praise-tag">★ {receivedFeedback.summary.average} average · {receivedFeedback.summary.count} {receivedFeedback.summary.count === 1 ? 'review' : 'reviews'}</span>}{receivedFeedback.results.filter((entry) => entry.comment).map((entry, index) => <span className="praise-tag" key={`${entry.createdAt}-${index}`} title={entry.comment}>{entry.comment.length > 60 ? `${entry.comment.slice(0, 57)}…` : entry.comment}</span>)}</>
+            : <small>Feedback from your peers shows here once both of you have sent yours.</small>)
+          : ((user.feedbackTags || []).length ? user.feedbackTags.map((tag) => <span className="praise-tag" key={tag}>{tag}</span>) : <small>Your peer feedback tags will show here.</small>)}</div><button className="text-link" type="button" onClick={() => document.getElementById('session-tracker')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Go to session tracker ↓</button></article>
     </div>
 
     <section className="dashboard-section" id="swap-requests"><div className="section-heading"><div><span className="section-kicker">MAKE A GOOD SWAP</span><h2>Swap Requests Manager</h2></div><span className="request-count-pill">{pendingRequests.length} waiting</span></div>
@@ -220,7 +226,7 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, ba
       </div>
     </section>
 
-    {backendMode ? <BackendSessionTracker onBalanceChange={setBackendBalance} /> : <section className="dashboard-section" id="session-tracker"><div className="section-heading"><div><span className="section-kicker">LOCAL SESSION PREVIEW</span><h2>Live 5 km Session Tracker</h2><p className="matches-subtitle">A demo flow for campus location checks, session timing, and peer feedback.</p></div><span className="zone-chip"><span /> RNSIT campus zone</span></div>
+    {backendMode ? <BackendSessionTracker onBalanceChange={setBackendBalance} onCompletedCountChange={setBackendCompletedCount} onReceivedFeedbackChange={setReceivedFeedback} /> : <section className="dashboard-section" id="session-tracker"><div className="section-heading"><div><span className="section-kicker">LOCAL SESSION PREVIEW</span><h2>Live 5 km Session Tracker</h2><p className="matches-subtitle">A demo flow for campus location checks, session timing, and peer feedback.</p></div><span className="zone-chip"><span /> RNSIT campus zone</span></div>
       <div className="dashboard-panel session-tracker-panel">
         <div className="session-tracker-step"><span className={`tracker-step-index ${location ? 'is-done' : ''}`}>01</span><div><h3>Confirm you're near campus</h3><p>{locationMessage}</p></div><div className="tracker-actions"><button className="button button-small" type="button" onClick={checkLocation}>Check my location</button><button className="subtle-action" type="button" onClick={useMockLocation}>Use demo campus location</button></div></div>
         <div className="session-tracker-step"><span className={`tracker-step-index ${session ? 'is-done' : ''}`}>02</span><div><h3>{session ? 'Session in progress' : 'Start your campus session'}</h3><p>{session ? 'When you finish, check your current location again to end the session.' : 'Confirm your location is inside the 5 km campus zone, then start the preview.'}</p></div>

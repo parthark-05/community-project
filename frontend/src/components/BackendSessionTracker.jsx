@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   confirmSessionEnd,
+  getReceivedFeedback,
   getRewardBalance,
   getSessionFeedback,
   getSessionRequests,
@@ -8,6 +9,10 @@ import {
   submitSessionFeedback,
 } from '../services/sessionService.js'
 import { getBrowserLocation } from '../utils/browserLocation.js'
+import { selectTrackerSessions, shouldPollForCompletion } from '../utils/sessionTracker.js'
+
+// How often to check whether the other student has confirmed their end location
+const COMPLETION_POLL_MS = 10000
 
 const asDate = (value) => new Date(value).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const asTime = (value) => new Date(value).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
@@ -21,7 +26,7 @@ function endProgress(status) {
   })[status] || 'Refresh to check the end-location status.'
 }
 
-export default function BackendSessionTracker({ onBalanceChange }) {
+export default function BackendSessionTracker({ onBalanceChange, onCompletedCountChange, onReceivedFeedbackChange }) {
   const [sessions, setSessions] = useState([])
   const [completedSessions, setCompletedSessions] = useState([])
   const [verification, setVerification] = useState({})
@@ -33,40 +38,67 @@ export default function BackendSessionTracker({ onBalanceChange }) {
   const [loading, setLoading] = useState(true)
   const [balance, setBalance] = useState({ credits: 0, xp: 0 })
   const [now, setNow] = useState(Date.now())
+  const activeIds = useRef(new Set())
+  const pollNeeded = useRef(false)
+  const refreshing = useRef(false)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 15000)
     return () => window.clearInterval(timer)
   }, [])
 
-  const refresh = useCallback(async ({ initial = false } = {}) => {
+  // silent: background check, so it neither clears messages nor reports temporary errors
+  // keepMessage: the caller has just set its own message
+  const refresh = useCallback(async ({ initial = false, silent = false, keepMessage = false } = {}) => {
+    if (silent && refreshing.current) return // never let a background check block a real one
+    refreshing.current = true
     if (initial) setLoading(true)
-    setError('')
+    if (!silent) setError('')
     try {
       const [upcoming, past, rewards] = await Promise.all([
         getSessionRequests('upcoming'),
         getSessionRequests('past'),
         getRewardBalance(),
       ])
-      const completed = past.filter((item) => item.status === 'COMPLETED')
+      // `past` also holds accepted sessions whose scheduled end has passed. They are not
+      // finished until both students confirm, so they stay in the tracker for the
+      // two-hour end-location window. Only COMPLETED sessions get a feedback form.
+      const { active, completed } = selectTrackerSessions(upcoming, past)
       const [checks, feedbackStatus] = await Promise.all([
-        Promise.all(upcoming.map(async (item) => [item.publicId, (await getSessionVerification(item.publicId)).verification])),
+        Promise.all(active.map(async (item) => [item.publicId, (await getSessionVerification(item.publicId)).verification])),
         Promise.all(completed.map(async (item) => [item.publicId, await getSessionFeedback(item.publicId)])),
       ])
-      setSessions(upcoming)
+      // A session that was waiting for the other student is now complete
+      const justCompleted = completed.some((item) => activeIds.current.has(item.publicId))
+      if (justCompleted && !keepMessage) setMessage('Both students confirmed their location. The session is complete and your feedback form is ready below.')
+      activeIds.current = new Set(active.map((item) => item.publicId))
+      // Background checks skip this to stay well inside the backend's read limit
+      const received = !silent || justCompleted ? await getReceivedFeedback().catch(() => null) : null
+      pollNeeded.current = shouldPollForCompletion(active)
+      setSessions(active)
       setCompletedSessions(completed)
       setVerification(Object.fromEntries(checks))
       setFeedback(Object.fromEntries(feedbackStatus))
       setBalance(rewards)
       onBalanceChange?.(rewards)
+      onCompletedCountChange?.(past.filter((item) => item.status === 'COMPLETED').length)
+      if (received) onReceivedFeedbackChange?.(received)
     } catch (requestError) {
-      setError(requestError.message || 'Could not load your campus sessions.')
+      if (!silent) setError(requestError.message || 'Could not load your campus sessions.')
     } finally {
+      refreshing.current = false
       if (initial) setLoading(false)
     }
-  }, [onBalanceChange])
+  }, [onBalanceChange, onCompletedCountChange, onReceivedFeedbackChange])
 
   useEffect(() => { void refresh({ initial: true }) }, [refresh])
+
+  // After the scheduled end, keep checking so the student who confirmed first sees the
+  // session complete (and the feedback form appear) as soon as the other student confirms.
+  useEffect(() => {
+    const timer = window.setInterval(() => { if (pollNeeded.current) void refresh({ silent: true }) }, COMPLETION_POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [refresh])
 
   const endSession = async (session) => {
     const id = session.publicId
@@ -77,11 +109,11 @@ export default function BackendSessionTracker({ onBalanceChange }) {
       const point = await getBrowserLocation()
       const result = await confirmSessionEnd(id, point)
       if (result.state === 'COMPLETED') {
-        setMessage(`Session complete. +${result.rewards?.xp ?? 0} XP earned. Your feedback form is ready below.`)
+        setMessage(`Session complete. +${result.rewards?.xp ?? 0} XP earned. Your feedback form is ready below. Completing a session earns XP only; Recognition Credits are an optional thank-you from the learner.`)
       } else {
         setMessage(result.message || 'Your location is confirmed. Waiting for the other student.')
       }
-      await refresh()
+      await refresh({ keepMessage: true })
     } catch (actionError) {
       setError(actionError.message || 'Could not confirm your session end.')
     } finally {
@@ -112,7 +144,7 @@ export default function BackendSessionTracker({ onBalanceChange }) {
       <div className="backend-session-toolbar"><span>Your balance · {balance.credits} Recognition Credits · {balance.xp} XP</span><button className="subtle-action" type="button" onClick={() => refresh()} disabled={loading}>Refresh sessions</button></div>
       {message && <p className="session-message" role="status">{message}</p>}
       {error && <p className="session-message backend-session-error" role="alert">{error}</p>}
-      {loading ? <p className="empty-note">Loading accepted sessions…</p> : sessions.length === 0 ? <p className="empty-note">No accepted upcoming sessions yet. When a student accepts one of your requests, it will appear here.</p> : <div className="backend-session-list">{sessions.map((session) => {
+      {loading ? <p className="empty-note">Loading accepted sessions…</p> : sessions.length === 0 ? <p className="empty-note">No accepted sessions waiting right now. When a student accepts one of your requests, it will appear here until both of you confirm the end location.</p> : <div className="backend-session-list">{sessions.map((session) => {
         const id = session.publicId
         const state = verification[id]
         const busy = busyId === id
@@ -133,9 +165,10 @@ export default function BackendSessionTracker({ onBalanceChange }) {
         </article>
       })}</div>}
 
-      {completedSessions.length > 0 && <div className="backend-feedback-list"><div><span className="section-kicker">SESSION COMPLETE</span><h3>Share your feedback</h3></div>{completedSessions.map((session) => {
+      {completedSessions.length > 0 && <div className="backend-feedback-list"><div><span className="section-kicker">SESSION COMPLETE</span><h3>Share your feedback</h3><small>Finishing a session earns XP, not credits. Learners can optionally thank their instructor with up to 10 of their Recognition Credits.</small></div>{completedSessions.map((session) => {
         const id = session.publicId
         const status = feedback[id]
+        const busy = busyId === id
         const draft = drafts[id] || { rating: 5, comment: '', creditsToGive: 0 }
         return <article className="backend-feedback-card" key={id}>
           <div><strong>With {session.participant?.name || 'your campus peer'}</strong><small>{asDate(session.startsAt)}</small></div>
