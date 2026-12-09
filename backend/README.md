@@ -19,6 +19,7 @@ npm run dev
 | `npm run seed:students` | Add the fictional student records |
 | `npm run seed:profiles` | Development only: add fictional verified users with profiles |
 | `npm run remove:profiles` | Development only: remove the users added by `seed:profiles` |
+| `npm run grant:welcome` | Development only: list accounts missing the one-time Welcome Credits and XP (`-- --apply` grants them) |
 | `npm run dev:test-user` | Development only: create one unverified test user and print its ID |
 | `npm run dev:test-user -- --remove` | Remove that test user |
 
