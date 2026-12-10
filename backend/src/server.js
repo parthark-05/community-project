@@ -17,13 +17,15 @@ try {
   process.exit(1)
 }
 
-// 127.0.0.1 means only this computer can reach the server during development
-const server = app.listen(env.port, '127.0.0.1', (error) => {
+// By default (127.0.0.1) only this computer can reach the server. Hosting sets HOST=0.0.0.0.
+const server = app.listen(env.port, env.host, (error) => {
   if (error) {
     console.error(`Could not start the server on port ${env.port} (${error.code}).`)
     process.exit(1)
   }
-  console.log(`KalaSetu backend running at http://localhost:${env.port}`)
+  console.log(`KalaSetu backend running on ${env.host}:${env.port}`)
+  if (env.serveFrontend) console.log('Serving the built frontend from this server.')
+  else if (env.nodeEnv.toLowerCase() === 'production') console.warn('Frontend build not found (frontend/dist). Serving the API only.')
   if (env.devAuthEnabled) {
     console.warn('WARNING: temporary development authentication (X-Dev-User-Id) is ON.')
   }

@@ -10,6 +10,7 @@ const backend = fileURLToPath(new URL('../../', import.meta.url))
 const safe = {
   MONGODB_URI: 'mongodb://127.0.0.1:1/never-used',
   CLIENT_ORIGIN: 'http://localhost:5173',
+  RENDER_EXTERNAL_URL: '',
   OTP_SECRET: 'x'.repeat(40),
   NODE_ENV: 'development',
   ENABLE_DEV_AUTH: '',
@@ -64,6 +65,15 @@ describe('startup checks', () => {
     failsWith({ CLIENT_ORIGIN: '' }, /CLIENT_ORIGIN/)
     failsWith({ PORT: '70000' }, /PORT/)
     failsWith({ TRUST_PROXY_HOPS: '9' }, /TRUST_PROXY_HOPS/)
+  })
+
+  it('uses the Render address when CLIENT_ORIGIN is not set, and CLIENT_ORIGIN wins when it is', () => {
+    const origin = (overrides) => readEnv('env.clientOrigin', overrides)
+    const fromRender = origin({ CLIENT_ORIGIN: '', RENDER_EXTERNAL_URL: 'https://kalasetu.onrender.com/' })
+    assert.equal(fromRender.out, '"https://kalasetu.onrender.com"')
+    const explicit = origin({ CLIENT_ORIGIN: 'https://kalasetu.example.in', RENDER_EXTERNAL_URL: 'https://kalasetu.onrender.com' })
+    assert.equal(explicit.out, '"https://kalasetu.example.in"')
+    failsWith({ CLIENT_ORIGIN: '', RENDER_EXTERNAL_URL: '' }, /CLIENT_ORIGIN/)
   })
 
   it('rejects a badly formed DNS server list', () => {

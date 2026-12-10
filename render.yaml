@@ -1,0 +1,38 @@
+# Render Blueprint: one web service. The Node backend serves the API and the built React
+# frontend, so the whole site is a single address.
+# Render > New > Blueprint > pick this repository. Values marked sync: false are asked for in
+# the dashboard when the Blueprint is created; they are never stored in Git.
+services:
+  - type: web
+    name: kalasetu
+    runtime: node
+    plan: free # sleeps after 15 minutes without visitors; "starter" stays awake
+    region: singapore # closest Render region to India
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.12.0
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: OTP_SECRET
+        generateValue: true
+      - key: EMAIL_TRANSPORT
+        value: smtp
+      - key: MONGODB_URI # MongoDB Atlas connection string
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_SECURE
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
