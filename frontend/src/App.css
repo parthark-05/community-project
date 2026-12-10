@@ -1661,6 +1661,15 @@ body,.app-page,.page-intro p,.hero-description,.student-bio,.matches-subtitle,.f
   .onboarding-actions>* { min-height:40px;flex:1; }
 }
 
+/* Phones: the earlier 767px rules win over the 430px ones, which left the "Demo Mode" text in
+   the header and squeezed the orange button until its label was cut off on both sides. */
+@media (max-width:430px) {
+  .app-nav .demo-mode-toggle { gap:0;padding-inline:11px;font-size:0; }
+  .app-nav .demo-toggle-dot { width:8px;height:8px; }
+  .app-nav>.nav-actions { flex:1 1 auto;max-width:none;justify-content:flex-end; }
+  .app-nav .nav-actions>.button { flex:0 0 auto;max-width:none;overflow:visible;padding-inline:12px;white-space:nowrap; }
+}
+
 @media (prefers-reduced-motion:reduce) {
   .two-way-match-pill { transition:none; }
 }

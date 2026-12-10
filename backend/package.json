@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node --watch --env-file=.env src/server.js",
     "start": "node --env-file=.env src/server.js",
+    "start:prod": "node src/server.js",
     "seed:students": "node --env-file=.env src/scripts/seedStudents.js",
     "dev:test-user": "node --env-file=.env src/scripts/devTestUser.js",
     "seed:profiles": "node --env-file=.env src/scripts/seedSampleProfiles.js",

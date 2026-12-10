@@ -191,8 +191,11 @@ per campus day; optional learner-to-instructor credit gifts are recorded as sent
   (often `1` on a hosting platform; check your host's documentation). If it is too low, all
   visitors share one IP limit. If it is too high, visitors can fake their address and avoid
   the limits. Keep `0` when there is no proxy.
-- **Listening address:** `src/server.js` listens only on `127.0.0.1`. A host that connects to
-  the app from outside the machine needs this changed.
+- **Listening address:** the server listens on `127.0.0.1` unless `HOST` is set. A host that
+  connects to the app from outside the machine needs `HOST=0.0.0.0`.
+- **Frontend:** in production (or with `SERVE_FRONTEND=true`) the backend also serves the built
+  frontend from `frontend/dist`, so the whole site is one address. See `DEPLOY.md`.
+- **Starting without a `.env` file:** use `npm run start:prod`. `npm start` reads `.env`.
 - **Several instances:** rate limit counts are held in memory by each instance. Use a shared
   store (such as Redis) if you run more than one.
 - **Environment:** set `NODE_ENV=production`, leave `ENABLE_DEV_AUTH` unset, use
