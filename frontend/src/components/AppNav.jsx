@@ -16,9 +16,6 @@ export default function AppNav({ user, demoMode, demoPickerOpen, onToggleDemo, o
       {user && <a href="/dashboard" aria-current={window.location.pathname === '/dashboard' ? 'page' : undefined} onClick={(event) => go(event, '/dashboard')}>Dashboard</a>}
     </nav>
     <div className="nav-actions">
-      <button className={`demo-mode-toggle ${demoMode ? 'is-on' : ''}`} type="button" aria-label={demoMode ? 'Choose a different demo student account' : 'Choose a demo student account'} aria-haspopup="dialog" aria-expanded={demoPickerOpen} aria-pressed={demoMode} onClick={onToggleDemo}>
-        <span className="demo-toggle-dot" /> Demo Mode
-      </button>
       {user ? <>
         <button className="nav-user-label" type="button" onClick={() => navigate('/dashboard')}>{user.name}</button>
         <button className="nav-logout" type="button" onClick={onLogout}>Log out</button>

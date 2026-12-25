@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import FluidCursor from './components/FluidCursor.jsx'
 import AppNav from './components/AppNav.jsx'
-import DemoAccountPicker from './components/DemoAccountPicker.jsx'
 import DropdownSelect from './components/DropdownSelect.jsx'
 import SkillLevel from './components/SkillLevel.jsx'
 import BackendAuthPage from './pages/BackendAuthPage.jsx'
@@ -187,7 +186,7 @@ function App() {
   const auth = useAuth()
   const profileState = useProfile()
   const [location, setLocation] = useState(() => `${window.location.pathname}${window.location.search}${window.location.hash}`)
-  const [demoMode, setDemoMode] = useState(() => window.localStorage.getItem('kalasetu-demo-mode') === 'true')
+  const [demoMode, setDemoMode] = useState(false)
   const [activeDemoId, setActiveDemoId] = useState(() => window.localStorage.getItem('kalasetu-demo-account') || demoStudent.id)
   const [demoPickerOpen, setDemoPickerOpen] = useState(false)
   const [demoUsers, setDemoUsers] = useState(() => {
@@ -532,7 +531,7 @@ function App() {
         : currentPath === '/dashboard'
           ? activeUser
             ? <DashboardPage user={activeUser} onUpdateUser={updateActiveUser} demoMode={demoMode} backendMode={Boolean(auth.user && !demoMode)} demoRequests={demoSwapRequests} onUpdateDemoRequest={updateDemoRequest} incomingRequests={incomingRequests} setIncomingRequests={setIncomingRequests} outgoingRequests={outgoingRequests} setOutgoingRequests={setOutgoingRequests} />
-            : <section className="app-page page-width not-found-page"><div className="auth-card dashboard-gate"><span className="section-kicker">RNSIT STUDENT SPACE</span><h1>Sign in to open your dashboard.</h1><p>Use your campus account, or switch on Demo Mode to explore with a sample student profile.</p><button className="button" type="button" onClick={() => navigate('/auth?mode=signin')}>Continue to sign in <span>↗</span></button></div></section>
+            : <section className="app-page page-width not-found-page"><div className="auth-card dashboard-gate"><span className="section-kicker">RNSIT STUDENT SPACE</span><h1>Sign in to open your dashboard.</h1><p>Use your campus account to open your dashboard.</p><button className="button" type="button" onClick={() => navigate('/auth?mode=signin')}>Continue to sign in <span>↗</span></button></div></section>
           : studentRoute
             ? <StudentProfilePage studentId={decodeURIComponent(studentRoute[1])} user={activeUser} navigate={navigate} onPropose={proposeSwap} />
             : <section className="app-page page-width not-found-page"><span className="section-kicker">KALASETU</span><h1>That page isn’t here.</h1><button className="button" type="button" onClick={() => navigate('/')}>Back home <span>↗</span></button></section>
@@ -543,7 +542,6 @@ function App() {
       <AppNav user={activeUser} demoMode={demoMode} demoPickerOpen={demoPickerOpen} onToggleDemo={toggleDemo} onLogout={logout} navigate={navigate} />
       {page}
       <footer className="footer page-width routed-footer"><a className="brand" href="/" onClick={(event)=>{event.preventDefault();navigate('/')}}><BrandMark /><span>KalaSetu</span></a><span>A little skill from you. A new world for someone else.</span><span className="footer-link">Your campus, your community <span>✳</span></span></footer>
-      <DemoAccountPicker open={demoPickerOpen} accounts={demoAccounts.map((account) => demoUsers[account.id] || account)} selectedId={activeDemoId} onSelect={selectDemoAccount} onClose={() => setDemoPickerOpen(false)} />
     </main>
   }
 
@@ -699,7 +697,6 @@ function App() {
         <button className="footer-link footer-link-button" id="sign-in" type="button" onClick={() => navigate('/auth?mode=signin')}>Sign in to your campus community <span>↗</span></button>
       </footer>
 
-      <DemoAccountPicker open={demoPickerOpen} accounts={demoAccounts.map((account) => demoUsers[account.id] || account)} selectedId={activeDemoId} onSelect={selectDemoAccount} onClose={() => setDemoPickerOpen(false)} />
 
       {createPortal(
         <AnimatePresence>
