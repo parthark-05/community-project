@@ -28,7 +28,7 @@ function endProgress(status) {
   })[status] || 'Refresh to check the end-location status.'
 }
 
-export default function BackendSessionTracker({ onBalanceChange, onCompletedCountChange, onReceivedFeedbackChange }) {
+export default function BackendSessionTracker({ requestRevision, onBalanceChange, onCompletedCountChange, onReceivedFeedbackChange }) {
   const [chatSession, setChatSession] = useState(null)
   const [unread, setUnread] = useState({})
   const [sessions, setSessions] = useState([])
@@ -45,6 +45,7 @@ export default function BackendSessionTracker({ onBalanceChange, onCompletedCoun
   const activeIds = useRef(new Set())
   const pollNeeded = useRef(false)
   const refreshing = useRef(false)
+  const previousRevision = useRef(requestRevision)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 15000)
@@ -96,6 +97,13 @@ export default function BackendSessionTracker({ onBalanceChange, onCompletedCoun
   }, [onBalanceChange, onCompletedCountChange, onReceivedFeedbackChange])
 
   useEffect(() => { void refresh({ initial: true }) }, [refresh])
+
+  // The other participant may accept while this dashboard is already open.
+  useEffect(() => {
+    if (previousRevision.current === requestRevision) return
+    previousRevision.current = requestRevision
+    void refresh({ silent: true })
+  }, [refresh, requestRevision])
 
   // After the scheduled end, keep checking so the student who confirmed first sees the
   // session complete (and the feedback form appear) as soon as the other student confirms.
