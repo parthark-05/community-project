@@ -1,3 +1,4 @@
+import { getChat, sendChat, unreadChat } from '../controllers/chat.controller.js'
 import { Router } from 'express'
 import {
   getFeedback,
@@ -32,6 +33,10 @@ router.get('/requests/:requestId/verification', getVerificationState)
 router.post('/requests/:requestId/end', sessionActionLimiter, postEnd)
 router.post('/requests/:requestId/feedback', sessionActionLimiter, postFeedback)
 router.get('/requests/:requestId/feedback', getFeedback)
+
+router.get('/chat/unread', unreadChat)
+router.get('/requests/:requestId/chat', getChat)
+router.post('/requests/:requestId/chat', sendChat)
 
 router.get('/upcoming', getList('upcoming'))
 router.get('/pending', getList('pending'))
