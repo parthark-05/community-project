@@ -1705,3 +1705,83 @@ body,.app-page,.page-intro p,.hero-description,.student-bio,.matches-subtitle,.f
 .complaint-dialog .complaint-form textarea{min-height:80px}
 .complaint-dialog .dashboard-panel{border-radius:16px}
 @media(max-width:600px){.complaint-dialog-content{padding:16px}.complaint-dialog .dashboard-panel{padding:14px}}
+
+/* Compact navigation at narrow desktop widths. */
+@media (min-width:768px) and (max-width:1180px) {
+  .app-nav {
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;
+    align-items:center;gap:10px;height:64px;min-height:0;padding:8px 14px;
+    flex-wrap:nowrap;
+  }
+  .app-nav>.brand { position:static;transform:none;order:0;font-size:20px;gap:8px; }
+  .app-nav .brand-mark { width:34px;height:34px; }
+  .app-nav>.main-nav {
+    position:static;transform:none;display:flex;order:0;width:max-content;max-width:100%;
+    margin:0 auto;padding:3px;gap:2px;align-items:center;
+  }
+  .app-nav .main-nav a { padding:7px 10px;white-space:nowrap;font-size:11px;min-height:34px;display:inline-flex;align-items:center; }
+  .app-nav>.nav-actions { position:static;transform:none;order:0;max-width:none;margin:0;gap:6px; }
+  .app-nav .nav-actions button { min-height:34px;padding-inline:10px; }
+  .app-nav>.complaint-shortcut { order:0;width:34px;height:34px;flex-basis:34px; }
+  .app-nav .complaint-shortcut svg { width:19px;height:19px; }
+}
+@media (max-width:767px) {
+  .app-nav {
+    display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;
+    gap:6px 8px;height:auto;padding:8px 12px;
+  }
+  .app-nav>.brand { position:static;transform:none;grid-column:1;grid-row:1;order:0;justify-self:start; }
+  .app-nav>.nav-actions { position:static;transform:none;grid-column:2;grid-row:1;order:0;max-width:none;margin:0; }
+  .app-nav>.complaint-shortcut { grid-column:3;grid-row:1;order:0;width:34px;height:34px; }
+  .app-nav>.main-nav { position:static;transform:none;grid-column:1/-1;grid-row:2;order:0;width:100%;margin:0; }
+  .app-nav .complaint-shortcut svg { width:19px;height:19px; }
+  .app-nav .complaint-tooltip { right:0; }
+}
+
+@media (max-width:1180px) {
+  .app-nav>.main-nav {
+    width:fit-content;max-width:100%;justify-self:center;
+    flex:0 1 auto;justify-content:center;margin-inline:auto;
+  }
+}
+@media (max-width:767px) {
+  .app-nav>.main-nav {
+    grid-column:1/-1;
+    grid-row:2;
+    justify-self:center;
+    width:max-content;
+    min-width:0;
+    max-width:100%;
+    margin:0;
+    justify-content:center;
+    gap:4px;
+  }
+}
+
+/* Touch scrolling needs no fixed desktop scroll guide. */
+@media (max-width:767px), (pointer:coarse) and (max-width:1024px) {
+  .scroll-guide { display:none; }
+}
+
+/* Mobile uses the native touch scroll experience and the studio canvas. */
+@media (max-width: 767px), (pointer: coarse) {
+  .scroll-guide,
+  .fluid-cursor-layer {
+    display: none !important;
+  }
+
+  html, body, #root, .landing-app-shell, .routed-app-shell, main {
+    background-color: var(--bg-canvas);
+  }
+
+  .landing-app-shell::before,
+  .routed-app-shell::before {
+    background-color: var(--bg-canvas);
+    background-image: radial-gradient(circle, var(--dot-color) 0 1px, transparent 1.4px);
+    background-size: 24px 24px;
+  }
+
+  html::after {
+    display: none;
+  }
+}
