@@ -1,3 +1,5 @@
+import SessionChat from './SessionChat.jsx'
+import { apiRequest } from '../services/api.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   confirmSessionEnd,
@@ -27,6 +29,8 @@ function endProgress(status) {
 }
 
 export default function BackendSessionTracker({ onBalanceChange, onCompletedCountChange, onReceivedFeedbackChange }) {
+  const [chatSession, setChatSession] = useState(null)
+  const [unread, setUnread] = useState({})
   const [sessions, setSessions] = useState([])
   const [completedSessions, setCompletedSessions] = useState([])
   const [verification, setVerification] = useState({})
@@ -100,6 +104,16 @@ export default function BackendSessionTracker({ onBalanceChange, onCompletedCoun
     return () => window.clearInterval(timer)
   }, [refresh])
 
+  useEffect(() => {
+    let active = true
+    const refreshUnread = () => apiRequest('/sessions/chat/unread')
+      .then((data) => { if (active) setUnread(Object.fromEntries((data.results ?? []).map((item) => [item.publicId, item.count]))) })
+      .catch(() => {})
+    void refreshUnread()
+    const timer = window.setInterval(refreshUnread, 15000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [chatSession])
+
   const endSession = async (session) => {
     const id = session.publicId
     setBusyId(id)
@@ -156,6 +170,7 @@ export default function BackendSessionTracker({ onBalanceChange, onCompletedCoun
         return <article className="backend-session-card" key={id}>
           <div className="backend-session-card-head"><div><span className="section-kicker">WITH {session.participant?.name || 'CAMPUS PEER'}</span><h3>{asDate(session.startsAt)}</h3><p>{session.location} · {session.durationMinutes} minutes</p><span className="session-role-badge">Your role: {role}</span></div><span className={`manager-status status-${session.status.toLowerCase()}`}>{session.status.toLowerCase()}</span></div>
           {session.message && <p className="backend-session-intro">{session.message}</p>}
+          <button className="subtle-action" type="button" onClick={() => setChatSession(session)}>Session chat{unread[id] ? ` · ${unread[id]} unread` : ''}</button>
           <div className={`backend-end-location ${endStatus === 'VERIFIED' ? 'is-complete' : ''}`}>
             <div><strong>Confirm session end location</strong><small>{state ? endProgress(endStatus) : 'Loading location status…'}</small></div>
             {endStatus !== 'VERIFIED' && endStatus !== 'WAITING_FOR_PARTNER' && <div className="backend-location-action"><button className="button button-small" type="button" disabled={busy || !state || !canEnd} onClick={() => endSession(session)}>{busy ? 'Checking location…' : 'End session at my location'}</button>{opensAt > now && <small>Available from {asTime(state.endLocationOpensAt)}, the scheduled end time.</small>}{closesAt <= now && <small>The location confirmation period has ended.</small>}</div>}
@@ -172,6 +187,7 @@ export default function BackendSessionTracker({ onBalanceChange, onCompletedCoun
         const draft = drafts[id] || { rating: 5, comment: '', creditsToGive: 0 }
         return <article className="backend-feedback-card" key={id}>
           <div><strong>With {session.participant?.name || 'your campus peer'}</strong><small>{asDate(session.startsAt)}</small></div>
+          <button className="subtle-action" type="button" onClick={() => setChatSession(session)}>Chat history{unread[id] ? ` · ${unread[id]} unread` : ''}</button>
           {status?.submitted ? <p className="session-message" role="status">Feedback submitted. It will be shared after both students have sent theirs.</p> : <form onSubmit={(event) => { event.preventDefault(); void sendFeedback(session) }}>
             <label className="profile-field"><span>Session rating</span><select value={draft.rating} onChange={(event) => setDrafts((current) => ({ ...current, [id]: { ...draft, rating: event.target.value } }))}><option value="5">5 · Excellent</option><option value="4">4 · Great</option><option value="3">3 · Good</option><option value="2">2 · Could be better</option><option value="1">1 · Poor</option></select></label>
             <label className="profile-field"><span>Message (optional)</span><textarea maxLength={500} value={draft.comment} onChange={(event) => setDrafts((current) => ({ ...current, [id]: { ...draft, comment: event.target.value } }))} placeholder="Share what made the session helpful…" /></label>
@@ -181,5 +197,6 @@ export default function BackendSessionTracker({ onBalanceChange, onCompletedCoun
         </article>
       })}</div>}
     </div>
+    {chatSession && <SessionChat key={chatSession.publicId} session={chatSession} onClose={() => setChatSession(null)} />}
   </section>
 }
