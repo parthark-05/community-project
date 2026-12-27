@@ -2,51 +2,33 @@
 
 KalaSetu is a campus peer skill-sharing app for students at RNS Institute of Technology (RNSIT). Students discover campus peers, request sessions to learn a skill, and share feedback after meeting.
 
+**Live demo:** [KalaSetu on Render](https://kalasetu-9ea9.onrender.com)
+
 ## Features
 
 - **Campus discovery:** Browse students and skills, view profiles, and request a session.
 - **Verified student accounts:** Passwordless sign-in using an `@rnsit.ac.in` email address.
 - **Session requests:** Send, accept, decline, or cancel a proposed campus meetup.
+- **Session chat:** Both participants can open chat from an accepted request or the session tracker. Messages refresh periodically. Completed sessions have read-only chat history.
 - **Location-based session flow:** The student accepting a request must be within 5 km of RNSIT. At the scheduled session end, both students confirm their current location within 5 km. The server checks coordinates and discards them; it does not save them.
+- **Complaints:** Students can open the complaint button in the navigation bar, choose a category, and submit a subject and description. Their complaint history shows the current status. An admin review interface is planned future work.
 - **Feedback after completion:** Once both students confirm the end location, the session completes and each student can submit a rating and optional comment. The learner can optionally gift up to 10 Recognition Credits to the instructor. Feedback stays hidden from the other student until both submit or the seven-day feedback window closes.
 - **XP and Campus Ranks:** Completing a skill profile grants `10 Welcome Credits` and `+15 XP`. Confirmed sessions award `+50 XP` to the requester/learner and `+75 XP` to the recipient/teacher, at most once per pair each campus day. Rank tiers are *Curious Learner*, *Skill Swapper*, *Kala Mentor*, and *Setu Guide*.
-- **Demo Mode:** Sample accounts are available for previewing the frontend. Demo Mode uses sample data and does not exercise the real backend location flow.
+
+## Deployment
+
+The Render web service serves the built React frontend and Express API from one address. See [DEPLOY.md](DEPLOY.md) for the deployment and environment setup.
+
+The current presentation deployment uses development email mode. Verification codes appear in the service logs instead of being emailed. Configure email delivery before opening the service to real students. Render Free may sleep after inactivity and usually wakes when the site is opened.
 
 ## Technology
 
-- Frontend: React and Vite (`frontend/`)
-- Backend: Node.js, Express, and Mongoose (`backend/`)
-- Database: MongoDB replica set (MongoDB Atlas works)
-- Theme: Warm Dark Studio
-
-## Run locally
-
-Use two terminals from the repository root.
-
-### Backend
-
-```bash
-cd backend
-npm install
-```
-
-Create `backend/.env` using `backend/.env.example`, set the MongoDB connection string and required secrets, then start the server:
-
-```bash
-npm run dev
-```
-
-### Frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Open the local Vite address printed in the terminal. The frontend proxies `/api` requests to the backend at `http://127.0.0.1:5000`.
-
-Browser location access is required for accepting and ending real backend sessions. The browser asks for permission when the location check is used. Localhost is treated as a secure context by modern browsers.
+- **Frontend:** React, Vite, CSS, Motion for React, and MapLibre GL JS (`frontend/`)
+- **Backend:** Node.js and Express, with REST API endpoints (`backend/`)
+- **Database:** MongoDB Atlas with Mongoose
+- **Location:** Browser Geolocation API for session location checks
+- **Hosting:** Render web service serving the frontend and backend
+- **Design:** Warm Dark Studio theme
 
 ## Session flow
 
