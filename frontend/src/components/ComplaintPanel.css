@@ -1,0 +1,26 @@
+.complaint-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.complaint-form{display:grid;gap:16px}
+.complaint-form h3,.complaint-history h3{margin:0 0 8px}
+.complaint-form label{display:grid;gap:8px;color:#f5f0e8;font-weight:600}
+.complaint-form input,.complaint-form select,.complaint-form textarea{width:100%;box-sizing:border-box;border:1px solid #332d28;background:#28221e;color:#f5f0e8;border-radius:12px;padding:12px 14px;font:inherit}
+.complaint-form input,.complaint-form select{min-height:44px}
+.complaint-form textarea{resize:vertical;min-height:110px}
+.complaint-form :is(input,select,textarea):focus-visible{outline:2px solid #f97316;outline-offset:2px}
+.complaint-form .button{justify-self:start}
+.complaint-error{color:#fda4af}
+.complaint-notice{color:#34d399}
+.complaint-item{padding:16px 0;border-top:1px solid #332d28;overflow-wrap:anywhere}
+.complaint-item>div{display:flex;justify-content:space-between;gap:12px;align-items:start}
+.complaint-item small{color:#bcb3a8}
+.complaint-item p{white-space:pre-wrap}
+@media(max-width:768px){.complaint-grid{grid-template-columns:1fr}.complaint-grid>.dashboard-panel{padding:16px}}
+
+.complaint-history-button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;border:1px solid #40352e;border-radius:12px;background:#28221e;color:#f5f0e8;padding:12px;cursor:pointer;font:inherit}
+.complaint-history-button:hover,.complaint-history-button:focus-visible{border-color:#f97316}
+.complaint-history-button strong{min-width:0;overflow-wrap:anywhere}
+.complaint-status{flex-shrink:0;white-space:nowrap;font-size:11px;font-weight:600;padding:5px 9px;border-radius:999px;background:#3b3024;color:#fdba74}
+.complaint-status-resolved{background:#153b31;color:#6ee7b7}
+.complaint-status-dismissed{background:#3b2929;color:#fca5a5}
+.complaint-status-under-review{background:#183b3b;color:#5eead4}
+.complaint-details{padding:10px 4px 0}
+.complaint-history .complaint-item{padding:8px 0;border:0}

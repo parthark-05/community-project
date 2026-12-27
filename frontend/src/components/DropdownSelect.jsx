@@ -18,6 +18,7 @@ export default function DropdownSelect({ fieldId, label, value, placeholder = 'C
     }
     const closeEscape = (event) => {
       if (event.key === 'Escape') {
+        event.preventDefault()
         setOpen(false)
         triggerRef.current?.focus()
       }
