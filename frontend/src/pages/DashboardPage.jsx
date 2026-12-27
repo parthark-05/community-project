@@ -5,6 +5,7 @@ import { initialSwapRequests, normalizeSkill, praiseTags } from '../data/mockCam
 import { getRankInfo, XP_PER_LEARNING_SESSION, XP_TEACHING_BONUS } from '../utils/xpSystem.js'
 import { getSessionRequests, respondToSessionRequest } from '../services/sessionService.js'
 import BackendSessionTracker from '../components/BackendSessionTracker.jsx'
+import SessionChat from '../components/SessionChat.jsx'
 import { getBrowserLocation } from '../utils/browserLocation.js'
 
 const CAMPUS = { latitude: 12.90111, longitude: 77.51806 }
@@ -23,6 +24,7 @@ function formatTimer(seconds) {
 export default function DashboardPage({ user, onUpdateUser, demoMode = false, backendMode = false, demoRequests = [], onUpdateDemoRequest, incomingRequests, setIncomingRequests, outgoingRequests }) {
   const [backendIncoming, setBackendIncoming] = useState([])
   const [backendOutgoing, setBackendOutgoing] = useState([])
+  const [chatRequest, setChatRequest] = useState(null)
   const [requestsLoading, setRequestsLoading] = useState(false)
   const [requestsError, setRequestsError] = useState('')
   const [requestActionId, setRequestActionId] = useState('')
@@ -57,15 +59,33 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, ba
     let active = true
     setRequestsLoading(true)
     setRequestsError('')
-    Promise.all([getSessionRequests('incoming'), getSessionRequests('outgoing')])
-      .then(([incoming, outgoing]) => {
+    let fetching = false
+    const refreshRequests = async (initial = false) => {
+      if (fetching) return
+      fetching = true
+      try {
+        const [incoming, outgoing] = await Promise.all([getSessionRequests('incoming'), getSessionRequests('outgoing')])
         if (!active) return
         setBackendIncoming(incoming)
         setBackendOutgoing(outgoing)
-      })
-      .catch((error) => { if (active) setRequestsError(error.message || 'Could not load session requests.') })
-      .finally(() => { if (active) setRequestsLoading(false) })
-    return () => { active = false }
+      } catch (error) {
+        if (active && initial) setRequestsError(error.message || 'Could not load session requests.')
+      } finally {
+        fetching = false
+        if (active && initial) setRequestsLoading(false)
+      }
+    }
+    void refreshRequests(true)
+    const onFocus = () => { if (document.visibilityState === 'visible') void refreshRequests() }
+    const timer = window.setInterval(onFocus, 30000)
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onFocus)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onFocus)
+    }
   }, [backendMode, demoMode, user.id])
 
   useEffect(() => {
@@ -188,6 +208,9 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, ba
 
   const requestName = (request) => request.studentName || request.participant?.name || 'Campus student'
   const requestWhen = (request) => request.when || (request.date && request.startTime ? `${request.date} · ${request.startTime}` : '')
+  const requestRevision = [...backendIncoming, ...backendOutgoing]
+    .filter((request) => request.status === 'ACCEPTED' || request.status === 'COMPLETED')
+    .map((request) => `${request.publicId}:${request.status}`).sort().join('|')
 
   return <section className="app-page page-width dashboard-page">
     <div className="page-intro dashboard-intro"><span className="section-kicker">YOUR KALASETU SPACE</span><h1>Good to see you, {user.name}.</h1><p>Keep your skills current, manage swaps, and track campus sessions.</p></div>
@@ -221,12 +244,13 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, ba
     <section className="dashboard-section" id="swap-requests"><div className="section-heading"><div><span className="section-kicker">MAKE A GOOD SWAP</span><h2>Swap Requests Manager</h2></div><span className="request-count-pill">{pendingRequests.length} waiting</span></div>
       {(backendMode || demoMode) && requestsError && <p className="session-message" role="alert">{requestsError}</p>}
       <div className="request-manager-grid">
-        <div className="dashboard-panel request-list-panel"><h3>Incoming</h3>{backendMode && requestsLoading ? <p className="empty-note">Loading your requests…</p> : requests.length ? requests.map((request) => { const id = request.publicId || request.id; const status = request.status?.toLowerCase() || 'pending'; return <article className="manager-request" key={id}><div className="manager-request-person"><strong>{requestName(request)}</strong>{!backendMode && isTwoWayMatch(request) && <span className="two-way-match-pill">2-Way Match</span>}<p>{backendMode ? (request.message || 'Sent you a campus session request.') : <>Can teach <b>{request.offered}</b> · wants to learn <b>{request.requested}</b></>}</p>{(requestWhen(request) || request.location || request.spot) && <small className="manager-request-details">{[requestWhen(request), request.location || request.spot].filter(Boolean).join(' · ')}</small>}</div><span className={`manager-status status-${status}`}>{request.isDemoNotification ? 'New · ' : ''}{status}</span>{status === 'pending' && <div className="manager-actions"><button className="button button-small" type="button" disabled={requestActionId === id} onClick={() => updateRequest(id, 'accepted')}>{requestActionId === id ? 'Saving…' : 'Accept'}</button><button className="subtle-action" type="button" disabled={requestActionId === id} onClick={() => updateRequest(id, 'declined')}>Decline</button></div>}{backendMode && status === 'accepted' && <div className="manager-actions"><button className="subtle-action" type="button" disabled={requestActionId === id} onClick={() => cancelRequest(id)}>{requestActionId === id ? 'Cancelling…' : 'Cancel session'}</button></div>}</article> }) : <p className="empty-note">No incoming requests yet.</p>}</div>
-        <div className="dashboard-panel request-list-panel"><h3>Outgoing</h3>{backendMode && requestsLoading ? <p className="empty-note">Loading your requests…</p> : outgoing.length ? outgoing.map((request) => { const id = request.publicId || request.id; const status = request.status?.toLowerCase() || 'pending'; return <article className="manager-request" key={id}><div><strong>{requestName(request)}</strong><p>{backendMode ? (request.message || 'Your campus session request.') : <>You offer <b>{request.offered}</b> · you want <b>{request.requested}</b></>}</p>{(requestWhen(request) || request.location || request.spot) && <small className="manager-request-details">{[requestWhen(request), request.location || request.spot].filter(Boolean).join(' · ')}</small>}</div><span className={`manager-status status-${status}`}>{status}</span>{backendMode && (status === 'pending' || status === 'accepted') && <div className="manager-actions"><button className="subtle-action" type="button" disabled={requestActionId === id} onClick={() => cancelRequest(id)}>{requestActionId === id ? 'Cancelling…' : status === 'accepted' ? 'Cancel session' : 'Cancel request'}</button></div>}</article> }) : <p className="empty-note">No outgoing requests yet.</p>}</div>
+        <div className="dashboard-panel request-list-panel"><h3>Incoming</h3>{backendMode && requestsLoading ? <p className="empty-note">Loading your requests…</p> : requests.length ? requests.map((request) => { const id = request.publicId || request.id; const status = request.status?.toLowerCase() || 'pending'; return <article className="manager-request" key={id}><div className="manager-request-person"><strong>{requestName(request)}</strong>{!backendMode && isTwoWayMatch(request) && <span className="two-way-match-pill">2-Way Match</span>}<p>{backendMode ? (request.message || 'Sent you a campus session request.') : <>Can teach <b>{request.offered}</b> · wants to learn <b>{request.requested}</b></>}</p>{(requestWhen(request) || request.location || request.spot) && <small className="manager-request-details">{[requestWhen(request), request.location || request.spot].filter(Boolean).join(' · ')}</small>}</div><span className={`manager-status status-${status}`}>{request.isDemoNotification ? 'New · ' : ''}{status}</span>{status === 'pending' && <div className="manager-actions"><button className="button button-small" type="button" disabled={requestActionId === id} onClick={() => updateRequest(id, 'accepted')}>{requestActionId === id ? 'Saving…' : 'Accept'}</button><button className="subtle-action" type="button" disabled={requestActionId === id} onClick={() => updateRequest(id, 'declined')}>Decline</button></div>}{backendMode && status === 'accepted' && <div className="manager-actions"><button className="subtle-action" type="button" onClick={() => setChatRequest(request)}>Session chat</button><button className="subtle-action" type="button" disabled={requestActionId === id} onClick={() => cancelRequest(id)}>{requestActionId === id ? 'Cancelling…' : 'Cancel session'}</button></div>}</article> }) : <p className="empty-note">No incoming requests yet.</p>}</div>
+        <div className="dashboard-panel request-list-panel"><h3>Outgoing</h3>{backendMode && requestsLoading ? <p className="empty-note">Loading your requests…</p> : outgoing.length ? outgoing.map((request) => { const id = request.publicId || request.id; const status = request.status?.toLowerCase() || 'pending'; return <article className="manager-request" key={id}><div><strong>{requestName(request)}</strong><p>{backendMode ? (request.message || 'Your campus session request.') : <>You offer <b>{request.offered}</b> · you want <b>{request.requested}</b></>}</p>{(requestWhen(request) || request.location || request.spot) && <small className="manager-request-details">{[requestWhen(request), request.location || request.spot].filter(Boolean).join(' · ')}</small>}</div><span className={`manager-status status-${status}`}>{status}</span>{backendMode && (status === 'pending' || status === 'accepted') && <div className="manager-actions">{status === 'accepted' && <button className="subtle-action" type="button" onClick={() => setChatRequest(request)}>Session chat</button>}<button className="subtle-action" type="button" disabled={requestActionId === id} onClick={() => cancelRequest(id)}>{requestActionId === id ? 'Cancelling…' : status === 'accepted' ? 'Cancel session' : 'Cancel request'}</button></div>}</article> }) : <p className="empty-note">No outgoing requests yet.</p>}</div>
       </div>
     </section>
 
-    {backendMode ? <BackendSessionTracker onBalanceChange={setBackendBalance} onCompletedCountChange={setBackendCompletedCount} onReceivedFeedbackChange={setReceivedFeedback} /> : <section className="dashboard-section" id="session-tracker"><div className="section-heading"><div><span className="section-kicker">LOCAL SESSION PREVIEW</span><h2>Live 5 km Session Tracker</h2><p className="matches-subtitle">A demo flow for campus location checks, session timing, and peer feedback.</p></div><span className="zone-chip"><span /> RNSIT campus zone</span></div>
+    {chatRequest && <SessionChat key={chatRequest.publicId} session={chatRequest} onClose={() => setChatRequest(null)} />}
+    {backendMode ? <BackendSessionTracker requestRevision={requestRevision} onBalanceChange={setBackendBalance} onCompletedCountChange={setBackendCompletedCount} onReceivedFeedbackChange={setReceivedFeedback} /> : <section className="dashboard-section" id="session-tracker"><div className="section-heading"><div><span className="section-kicker">LOCAL SESSION PREVIEW</span><h2>Live 5 km Session Tracker</h2><p className="matches-subtitle">A demo flow for campus location checks, session timing, and peer feedback.</p></div><span className="zone-chip"><span /> RNSIT campus zone</span></div>
       <div className="dashboard-panel session-tracker-panel">
         <div className="session-tracker-step"><span className={`tracker-step-index ${location ? 'is-done' : ''}`}>01</span><div><h3>Confirm you're near campus</h3><p>{locationMessage}</p></div><div className="tracker-actions"><button className="button button-small" type="button" onClick={checkLocation}>Check my location</button><button className="subtle-action" type="button" onClick={useMockLocation}>Use demo campus location</button></div></div>
         <div className="session-tracker-step"><span className={`tracker-step-index ${session ? 'is-done' : ''}`}>02</span><div><h3>{session ? 'Session in progress' : 'Start your campus session'}</h3><p>{session ? 'When you finish, check your current location again to end the session.' : 'Confirm your location is inside the 5 km campus zone, then start the preview.'}</p></div>
