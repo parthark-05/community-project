@@ -21,9 +21,11 @@ export default function AppNav({ user, demoMode, demoPickerOpen, onToggleDemo, o
   return <header className="topbar page-width app-nav">
     <a className="brand" href="/" aria-label="KalaSetu home" onClick={(event) => go(event, '/')}><BrandMark /><span>KalaSetu</span></a>
     <nav className="main-nav" aria-label="Main navigation">
+      <div className="main-nav-links">
       <a href="/explore" aria-current={window.location.pathname === '/explore' ? 'page' : undefined} onClick={(event) => go(event, '/explore')}>Explore skills</a>
       <a href="/#how-it-works" aria-current={window.location.hash === '#how-it-works' ? 'page' : undefined} onClick={(event) => go(event, '/#how-it-works')}>How it works</a>
       {user && <a href="/dashboard" aria-current={window.location.pathname === '/dashboard' ? 'page' : undefined} onClick={(event) => go(event, '/dashboard')}>Dashboard</a>}
+      </div>
     </nav>
     <div className="nav-actions">
       {user ? <>
