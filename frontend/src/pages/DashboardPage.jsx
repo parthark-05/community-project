@@ -237,6 +237,7 @@ export default function DashboardPage({ user, onUpdateUser, demoMode = false, ba
       </div>
     </section>}
 
+
     {feedbackOpen && <div className="ks-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setFeedbackOpen(false) }}><form className="ks-modal" onSubmit={saveFeedback}>
       <div className="ks-modal-heading"><span className="section-kicker">SESSION COMPLETE</span><button type="button" className="profile-close" onClick={() => setFeedbackOpen(false)} aria-label="Close feedback">×</button></div>
       <h2>{session?.role === 'learner' ? 'Share your feedback.' : 'Confirm your session.'}</h2><p className="profile-dialog-copy">{session?.role === 'learner' ? 'Recognition Credits are learner-given peer feedback points, not money.' : 'Your XP is awarded automatically. The learner gives Recognition Credits separately as peer feedback.'}</p>

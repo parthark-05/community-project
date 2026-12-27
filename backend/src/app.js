@@ -7,6 +7,7 @@ import { env } from './config/env.js'
 import { checkOrigin } from './middleware/checkOrigin.js'
 import { errorHandler, notFound } from './middleware/errorHandlers.js'
 import authRoutes from './routes/auth.routes.js'
+import complaintRoutes from './routes/complaint.routes.js'
 import discoveryRoutes from './routes/discovery.routes.js'
 import healthRoutes from './routes/health.routes.js'
 import profileRoutes from './routes/profile.routes.js'
@@ -44,6 +45,7 @@ app.use(cookieParser()) // reads cookies
 
 app.use('/api/health', healthRoutes)
 app.use('/api/auth', authRoutes)
+app.use('/api/complaints', complaintRoutes)
 app.use('/api/profile', profileRoutes)
 app.use('/api/discovery', discoveryRoutes)
 app.use('/api/sessions', sessionRequestRoutes) // learning-session requests
