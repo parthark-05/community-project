@@ -1785,3 +1785,45 @@ body,.app-page,.page-intro p,.hero-description,.student-bio,.matches-subtitle,.f
     display: none;
   }
 }
+
+/* The mobile header spans the row, while only the links receive the pill. */
+.app-nav .main-nav-links {
+  display: contents;
+}
+
+@media (max-width: 767px) {
+  .app-nav > .main-nav {
+    display: flex;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: stretch;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    overflow: visible;
+    justify-content: center;
+  }
+
+  .app-nav .main-nav-links {
+    display: inline-flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+    max-width: 100%;
+    padding: 4px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 999px;
+    background: var(--bg-surface-muted);
+  }
+}
